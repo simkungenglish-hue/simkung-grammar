@@ -8,6 +8,8 @@ function createFake(tables, { maxRows = 1000 } = {}) {
     select() { return this; },
     eq(k, v) { this.filters.push(r => r[k] === v); return this; },
     in(k, a) { this.filters.push(r => a.includes(r[k])); return this; },
+    gte(k, v) { this.filters.push(r => r[k] >= v); return this; },
+    limit(n) { this.rg = [0, n - 1]; return this; },
     order(k, o) { this.orders.push([k, !(o && o.ascending === false)]); return this; },
     range(a, b) { this.rg = [a, b]; return this; },
     maybeSingle() { this.one = true; return this; },

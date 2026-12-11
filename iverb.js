@@ -60,6 +60,7 @@ async function ivLoad(force) {
     const a = await sb.from('iv_assign').select('*').eq('student_id', me).maybeSingle();
     if (a.error) throw a.error;
     IV.asg = a.data || null;
+    if (IV.asg && typeof myArchKeys === 'function' && (await myArchKeys()).has('iverb')) IV.asg = null;   // 학습 종료했으면 숨겨요 (기록은 그대로)
     const p = await sb.from('iv_progress').select('verb_no,box,due_on,ok,bad,last_at,relearn,rounds').eq('student_id', me);
     IV.prog = p.error ? [] : (p.data || []).filter(x => IV_BY.has(x.verb_no));
     const d = await sb.from('iv_day').select('*').eq('student_id', me).order('day', { ascending: false }).limit(30);

@@ -127,14 +127,16 @@ const stuUnitName = u => (u.title || ('Unit ' + u.ord)).replace(/\s+/g, ' ').sli
 
 /* ---------- ① 오늘 현황 카드: 등록된 학생만 간단히 (자세한 건 학생 화면에서) ---------- */
 const stuArchSet = sid => new Set((STU.arch || []).filter(r => r.student_id === sid).map(r => r.school_book));
+/* 학습 종료 표(book_archive)에는 문법 교재 이름을, 다른 학습은 아래 이름표로 적어요 */
+const stuArchKey = { v: id => 'vocab:' + id, p: id => 'passage:' + id, iv: 'iverb' };
 progressRows = function (sid) {
   const _ar = stuArchSet(sid), asgs = (T.asg || []).filter(a => a.student_id === sid && !_ar.has(((T.uById[a.unit_id] || {}).school_book) || '교재 미정'));
   let vA = 0, vB = 0, pA = 0, pB = 0, vN = 0, pN = 0;
-  try { const vi = stuVocabInfo(sid); vN = vi.length; vi.forEach(x => { vA += x.passed || 0; vB += (x.us || []).length; }); } catch (e) { /* 정보가 없어도 카드는 보여요 */ }
-  try { const pi = stuPassInfo(sid); pN = pi.length; pi.forEach(x => { pA += (x.done || []).length; pB += x.total || 0; }); } catch (e) { /* 위와 같아요 */ }
+  try { const vi = stuVocabInfo(sid).filter(x => !_ar.has(stuArchKey.v(x.a.book_id))); vN = vi.length; vi.forEach(x => { vA += x.passed || 0; vB += (x.us || []).length; }); } catch (e) { /* 정보가 없어도 카드는 보여요 */ }
+  try { const pi = stuPassInfo(sid).filter(x => !_ar.has(stuArchKey.p(x.a.passage_id))); pN = pi.length; pi.forEach(x => { pA += (x.done || []).length; pB += x.total || 0; }); } catch (e) { /* 위와 같아요 */ }
   let gA = 0; asgs.forEach(a => { const man = (a.settings || {}).manual_done_round === (a.current_round || 1), stg = STAGES.map(([k]) => tStage(a, k)).filter(x => x.total); if (man || (stg.length && stg.every(x => x.finished))) gA++; });
   const chip = (ic, a, b, un, tip) => { const p = b ? Math.min(100, Math.round(a / b * 100)) : 0; return `<span class="sgchip pg ${b ? (a >= b ? 'full' : '') : 'zero'}" style="--p:${p}%" title="${esc(tip)}">${ic} ${b ? a + '/' + b + un : '0' + un}</span>`; };
-  const ia = (STU.ivA || []).find(x => x.student_id === sid);
+  const ia = _ar.has(stuArchKey.iv) ? null : (STU.ivA || []).find(x => x.student_id === sid);
   let iA = 0, iB = 0;
   if (ia) { const have = new Set((STU.ivP || []).filter(x => x.student_id === sid).map(x => x.verb_no)); (ia.stages || []).filter(n => IV_STAGES.includes(n)).forEach(n => { const vs = ivStageVerbs(n); iB += vs.length; iA += vs.filter(v => have.has(v.no)).length; }); }
   return `<div class="sgline">${chip('📘 어휘', vA, vB, '유닛', `단어장 ${vN}권 · 통과한 유닛 / 전체`)}${chip('📗 문법', gA, asgs.length, '단원', '완료한 단원 / 배정한 단원')}${chip('📖 본문', pA, pB, '단계', `본문 ${pN}개 · 끝낸 단계 / 전체`)}${chip('🔁 불규칙', iA, iB, '개', '외운 동사 / 배정한 동사')}</div><i data-sid="${sid}" hidden></i>`;
@@ -227,10 +229,14 @@ function stuView(sid) {
     return `<div class="tr"><span>${d.slice(5).replace('-', '/')}</span><div class="bar"><i class="v" style="width:${v / mx * 100}%"></i><i class="g" style="width:${g / mx * 100}%"></i></div><span>${v + g ? stuMin(v + g) : '-'}${v + g ? `<span class="tiny"> (어${Math.round(v / 60)}·문${Math.round(g / 60)})</span>` : ''}</span></div>`; }).join('');
 
   /* 어휘 */
-  const lcard = (icon, title, chips, pctv, body, area) => `<details class="bkgrp"><summary><span class="bkg-cv"><span class="bkg-ph">${icon}</span></span><span class="bkg-i">${area ? `<span class="alb">${area}</span>` : ''}<b>${esc(title)}</b><span class="bkg-s">${chips}</span><span class="bkg-bar"><i style="width:${Math.max(0, Math.min(100, pctv || 0))}%"></i></span></span></summary><div class="bkg-body">${body}</div></details>`;
+  const arSet = stuArchSet(sid);
+  /* 학습 종료 줄 — 문법 교재와 같은 버튼 (ak: 종료 표에 적을 이름표, nm: 확인 창에 보일 이름) */
+  const archBar = (ak, nm, isArch, what) => `<div class="bkg-act">${isArch ? `<span class="tiny">학습 종료했어요. 기록은 그대로 남아 있어요.</span><button class="btn small" data-gun="${esc(ak)}">↩ 다시 학습 중으로</button>` : `<span class="tiny">이 ${what} 학습이 모두 끝났다면</span><button class="btn small" data-garch="${esc(ak)}" data-gname="${esc(nm)}">📦 학습 종료</button>`}</div>`;
+  const lcard = (icon, title, chips, pctv, body, area, arch) => `<details class="bkgrp ${arch && arch.on ? 'arch' : ''}"><summary><span class="bkg-cv"><span class="bkg-ph">${icon}</span></span><span class="bkg-i">${area ? `<span class="alb">${arch && arch.on ? '📦 종료' : area}</span>` : ''}<b>${esc(title)}</b><span class="bkg-s">${chips}</span><span class="bkg-bar"><i style="width:${Math.max(0, Math.min(100, pctv || 0))}%"></i></span></span></summary><div class="bkg-body">${arch ? archBar(arch.key, arch.name || title, arch.on, arch.what || '교재') : ''}${body}</div></details>`;
   const lgrid = h => h ? `<div class="bkgrid">${h}</div>` : '';
-  const vInfo = stuVocabInfo(sid);
-  const vHtml = vInfo.map(x => {
+  const vInfoAll = stuVocabInfo(sid), vArchOn = x => arSet.has(stuArchKey.v(x.a.book_id));
+  const vInfo = vInfoAll.filter(x => !vArchOn(x));
+  const vCard = x => {
     const c = { ...vtDefaults(x.bk), ...(x.a.settings || {}) };
     const curBox = x.cur ? `<div style="margin-top:8px"><b>지금 공부 중 · ${esc(vtUnitWord(x.bk) === '과' ? x.cur.unit.ord + '과' : 'Unit ' + x.cur.unit.ord)} ${/^(unit|\d)/i.test(x.cur.unit.title || '') ? '' : esc((x.cur.unit.title || '').slice(0, 30))}</b>
       <div class="spills">${x.cur.steps.map(k => { const pr = x.cur.prog.find(p => p.step === k);
@@ -242,15 +248,15 @@ function stuView(sid) {
       <div class="row" style="gap:6px"><button class="btn small ghost" data-vday="${x.a.id}">📅 Day별 단계</button><button class="btn small ghost" data-vset="${x.a.id}">⚙ 설정</button><button class="btn small ghost" data-vdel="${x.a.id}" style="color:#dc2626">해제</button></div></div>
       <div class="progress" style="margin:8px 0"><i style="width:${pct(x.passed, x.us.length) || 0}%"></i></div>${curBox}
       <div class="uchips" style="margin-top:8px">${chips}</div>
-      <div class="stu-set">통과 ${c.pass_pct}% · 하루 새 ${vtUnitWord(x.bk)} ${c.units_per_day || '제한 없음'} · 첫 글자 힌트 ${c.first_letter ? '켬' : '끔'} · 기본 단계: ${stuVSteps(x.a).slice(0, -1).map(k => SV_STEP[k]).join(' → ')}${c.unit_steps && Object.keys(c.unit_steps).length ? ` · <b>Day별 따로 ${Object.keys(c.unit_steps).length}개</b>` : ''}</div></div>`, '📘 어휘');
-  }).join('');
+      <div class="stu-set">통과 ${c.pass_pct}% · 하루 새 ${vtUnitWord(x.bk)} ${c.units_per_day || '제한 없음'} · 첫 글자 힌트 ${c.first_letter ? '켬' : '끔'} · 기본 단계: ${stuVSteps(x.a).slice(0, -1).map(k => SV_STEP[k]).join(' → ')}${c.unit_steps && Object.keys(c.unit_steps).length ? ` · <b>Day별 따로 ${Object.keys(c.unit_steps).length}개</b>` : ''}</div></div>`, '📘 어휘', { key: stuArchKey.v(x.a.book_id), on: vArchOn(x), what: '단어장' });
+  };
+  const vHtml = vInfo.map(vCard).join('');
   
   const vRecent = STU.vprog.filter(p => p.student_id === sid).sort((a, b) => String(b.done_at).localeCompare(String(a.done_at))).slice(0, 8).map(r => {
     const u = VT.units.find(x => x.id === r.unit_id), b = u && vtBook(u.book_id);
     return `<tr><td class="tiny">${fmtDT(r.done_at)}</td><td>${esc(b ? b.title : '')} <b>${esc(u ? (u.title || 'Unit ' + u.ord) : '')}</b></td><td>${esc(SV_STEP[r.step] || r.step)}</td><td>${r.total ? r.score + '/' + r.total : '-'}</td><td>${stuMin(r.time_sec)}</td></tr>`; }).join('');
 
   /* 문법 · 내신(교과서) */
-  const arSet = stuArchSet(sid);
   const asgsAll = T.asg.filter(a => a.student_id === sid);
   const bookOfA = a => ((T.uById[a.unit_id] || {}).school_book) || '교재 미정';
   const asgs = asgsAll.filter(a => !arSet.has(bookOfA(a)));
@@ -285,21 +291,23 @@ function stuView(sid) {
   const gBooks = md => [...gGroups.keys()].filter(b => !arSet.has(b) && (md === 'naesin') === (bookKind(b) === 'naesin')).sort((x, y) => bookRank(x) - bookRank(y) || x.localeCompare(y, 'ko'));
   const gGen = gBooks('general').length ? `<div class="bkgrid">${gBooks('general').map(b => gBookHtml(b, false)).join('')}</div>` : '';
   const gArch = [...gGroups.keys()].filter(b => arSet.has(b)).sort((x, y) => x.localeCompare(y, 'ko'));
-  const gArchHtml = gArch.length ? `<details class="archsec"><summary>📦 학습 종료한 교재 ${gArch.length}개 <span class="tiny">(눌러서 보기)</span></summary><div class="bkgrid">${gArch.map(b => gBookHtml(b, true)).join('')}</div></details>` : '';
   const gNae = gBooks('naesin').length ? `<div class="bkgrid">${gBooks('naesin').map(b => gBookHtml(b, false)).join('')}</div>` : '';
 
   /* 내신 본문 */
-  const pInfo = stuPassInfo(sid);
-  const pHtml = pInfo.map(x => { const dn = x.done.length, tot = x.total || 0;
+  const pInfoAll = stuPassInfo(sid), pArchOn = x => arSet.has(stuArchKey.p(x.a.passage_id));
+  const pInfo = pInfoAll.filter(x => !pArchOn(x));
+  const pCard = x => { const dn = x.done.length, tot = x.total || 0;
     return lcard('📖', x.p.title, `<em class="${tot && dn >= tot ? 'f' : dn ? 'i' : 'n'}">${tot && dn >= tot ? '✓ 완료' : dn ? '▶ 진행' : '· 시작 전'} ${dn}${tot ? '/' + tot : ''}단계</em><span class="tiny">${esc(ptLabel(x.p))}</span>`, tot ? dn / tot * 100 : 0,
       `<div class="gu"><div class="row between" style="flex-wrap:wrap;gap:6px"><div><span class="tiny">${esc(ptLabel(x.p))} · 시간 ${stuMin(x.done.reduce((n, g) => n + (g.time_sec || 0), 0))}</span></div>
       <div class="row" style="gap:6px;flex-wrap:wrap"><select data-ptr="${x.a.id}">${Object.entries(P_TRACK).map(([k, n]) => `<option value="${k}" ${x.a.track === k ? 'selected' : ''}>${n}</option>`).join('')}</select><button class="btn small ghost" data-prs="${x.a.id}">처음부터</button><button class="btn small ghost" data-pdel="${x.a.id}" style="color:#dc2626">해제</button></div></div>
-      <div class="spills">${x.done.map(g => `<span class="spill done">✓ ${esc(P_STEP_NAME[g.step] || g.step)} <small>${g.total ? g.score + '/' + g.total : ''}</small></span>`).join('') || '<span class="tiny">아직 시작 전이에요</span>'}</div></div>`, '📖 내신 본문'); }).join('');
+      <div class="spills">${x.done.map(g => `<span class="spill done">✓ ${esc(P_STEP_NAME[g.step] || g.step)} <small>${g.total ? g.score + '/' + g.total : ''}</small></span>`).join('') || '<span class="tiny">아직 시작 전이에요</span>'}</div></div>`, '📖 내신 본문', { key: stuArchKey.p(x.a.passage_id), on: pArchOn(x), what: '본문' }); };
+  const pHtml = pInfo.map(pCard).join('');
 
   /* 불규칙동사 */
   const ivA = (STU.ivA || []).find(x => x.student_id === sid), ivP = (STU.ivP || []).filter(x => x.student_id === sid && IV_BY.has(x.verb_no)), ivD = (STU.ivD || []).filter(x => x.student_id === sid);
   const ivTodayD = ivD.find(x => x.day === kst) || { new_n: 0, rev_n: 0, ok: 0, total: 0, sec: 0 };
   let ivHtml = '';
+  const ivArch = !!ivA && arSet.has(stuArchKey.iv);
   if (ivA) {
     const have = new Set(ivP.map(x => x.verb_no)), dueN = ivP.filter(x => !x.relearn && x.due_on <= kst).length, waitN = ivP.filter(x => x.relearn).length, mst = ivP.filter(x => x.box >= 5).length;
     const stg = (ivA.stages || []).filter(n => IV_STAGES.includes(n)).sort((x, y) => x - y);
@@ -323,8 +331,13 @@ function stuView(sid) {
       <div class="row" style="gap:6px">${(() => { const nx = IV_STAGES.find(n => !stg.includes(n) && n > (stg.length ? stg[stg.length - 1] : 0)); return nx == null ? '' : `<button class="btn small" id="ivnext" data-nx="${nx}" style="${ivTot && ivHave === ivTot ? 'background:#16a34a;border-color:#16a34a;color:#fff' : ''}">${ivStageName(nx)} 추가 ▶</button>`; })()}<button class="btn small ghost" id="ivrelearn" title="배운 동사를 새 동사처럼 다시 배우게 해요. 기록은 그대로 쌓여요">🔄 재학습</button><button class="btn small ghost" id="ivreset">처음부터</button><button class="btn small ghost" id="ivdel" style="color:#dc2626">배정 해제</button></div></div>
       ${stageRows || '<div class="spills"><span class="tiny">배정된 단계가 없어요</span></div>'}
       <div class="stu-set">${(ivA.settings && ivA.settings.no_daily_limit) ? `오늘 새 ${ivTodayD.new_n}개 (${ivA.per_day}개씩 · 하루 제한 없음)` : `오늘 새 ${ivTodayD.new_n}/${ivA.per_day}개`} · 복습 ${ivTodayD.rev_n}개 · 정답 ${ivTodayD.ok}/${ivTodayD.total} · 시간 ${ivTodayD.sec ? stuMin(ivTodayD.sec) : '-'}${(ivA.settings && ivA.settings.hint === false) ? ' · 쓰기 힌트 끔' : ''}</div>
-      </div>`, '🔁 불규칙동사'));
+      </div>`, '🔁 불규칙동사', { key: stuArchKey.iv, name: '불규칙동사', on: ivArch, what: '불규칙동사' }));
   }
+  const ivArchHtml = ivArch ? ivHtml : '';
+  if (ivArch) ivHtml = '';
+  /* 학습 종료한 교재 — 문법·어휘·내신 본문·불규칙동사 모두 여기로 모여요 */
+  const vArchL = vInfoAll.filter(vArchOn), pArchL = pInfoAll.filter(pArchOn), archN = gArch.length + vArchL.length + pArchL.length + (ivArchHtml ? 1 : 0);
+  const allArchHtml = archN ? `<details class="archsec"><summary>📦 학습 종료한 교재 ${archN}개 <span class="tiny">(눌러서 보기)</span></summary><div class="bkgrid">${vArchL.map(vCard).join('')}${gArch.map(b => gBookHtml(b, true)).join('')}${pArchL.map(pCard).join('')}${ivArchHtml}</div></details>` : '';
   const lastStudy = (() => {
     const c = [];
     if (at[0] && at[0].submitted_at) c.push(['문법', at[0].submitted_at]);
@@ -339,7 +352,7 @@ function stuView(sid) {
     return { t: best[1], src: best[0], ago };
   })();
   const emp = (ic, t, btn) => `<div class="ph-empty" data-clickbtn="${btn}">${ic} ${t}<small>배정 없음 · 눌러서 배정</small></div>`;
-  const emptyCards = (vHtml ? '' : emp('📘', '어휘', 'vadd')) + ((gGen || gNae) ? '' : emp('📗', '문법', 'gadd')) + (pHtml ? '' : emp('📖', '내신 본문', 'padd')) + (ivHtml ? '' : emp('🔁', '불규칙동사', 'ivset'));
+  const emptyCards = (vHtml ? '' : emp('📘', '어휘', 'vadd')) + ((gGen || gNae) ? '' : emp('📗', '문법', 'gadd')) + (pHtml ? '' : emp('📖', '내신 본문', 'padd')) + (ivHtml || ivArch ? '' : emp('🔁', '불규칙동사', 'ivset'));
   $('#tb').innerHTML = `
     <div class="row between noprint" style="margin-bottom:8px"><button class="btn ghost small" id="stuback">← 전체 학생</button>
       <span class="row" style="gap:6px"><select id="stuswitch">${T.students.map(x => `<option value="${x.id}" ${x.id === sid ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select><button class="btn ghost small" id="sturl">새로고침</button></span></div>
@@ -356,7 +369,7 @@ function stuView(sid) {
 
     <div class="stu-sec"><h2>📚 지금 학습 중</h2><div class="row noprint" style="gap:6px;flex-wrap:wrap"><button class="btn small" id="vadd">+ 단어장</button><button class="btn small" id="gadd">+ 문법 단원</button><button class="btn small" id="padd">+ 내신 본문</button><button class="btn small" id="ivset">${ivA ? '⚙ 불규칙동사' : '+ 불규칙동사'}</button></div></div>
     <div class="bkgrid">${vHtml}${gGen}${gNae}${pHtml}${ivHtml}${emptyCards}</div>
-    ${gArchHtml}
+    ${allArchHtml}
     ${vRecent ? `<div class="card" style="margin-top:12px"><h3 style="margin:0 0 6px">최근 어휘 학습</h3><div class="tablewrap"><table><thead><tr><th>시각</th><th>교재 · 유닛</th><th>단계</th><th>점수</th><th>시간</th></tr></thead><tbody>${vRecent}</tbody></table></div></div>` : ''}`;
   stuBind(sid);
 }
@@ -455,7 +468,7 @@ function stuBind(sid) {
   document.querySelectorAll('[data-gdel]').forEach(b => b.onclick = () => asgDelete(b.dataset.gdel));
   document.querySelectorAll('[data-clickbtn]').forEach(b => b.onclick = () => { const t = document.getElementById(b.dataset.clickbtn); if (t) t.click(); });
   document.querySelectorAll('[data-garch]').forEach(b => b.onclick = async e => { e.preventDefault(); const bk = b.dataset.garch;
-    if (!confirm(`「${bk}」 학습을 종료할까요?\n현재 학습 목록에서 숨겨지고(학생 화면에서도), 「학습 종료한 교재」로 옮겨져요.\n풀이 기록은 그대로 남아 있고 언제든 되돌릴 수 있어요.`)) return;
+    if (!confirm(`「${b.dataset.gname || bk}」 학습을 종료할까요?\n현재 학습 목록에서 숨겨지고(학생 화면에서도), 「학습 종료한 교재」로 옮겨져요.\n풀이 기록은 그대로 남아 있고 언제든 되돌릴 수 있어요.`)) return;
     const { error } = await S.sb.from('book_archive').upsert({ student_id: sid, school_book: bk }, { onConflict: 'student_id,school_book' });
     if (error) return toast(errText(error), 4000); toast('학습 종료로 옮겼어요'); await stuReload(sid); });
   document.querySelectorAll('[data-gun]').forEach(b => b.onclick = async e => { e.preventDefault();

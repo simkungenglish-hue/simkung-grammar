@@ -44,6 +44,8 @@ async function loadPassage() {
     const a = await sb.from('passage_assignments').select('*').eq('student_id', u).order('created_at');
     if (a.error) { PS.ok = false; return; }
     PS.ok = true; PS.asg = a.data || [];
+    PS.arch = typeof myArchKeys === 'function' ? await myArchKeys() : new Set();
+    PS.asg = PS.asg.filter(x => !PS.arch.has('passage:' + x.passage_id));   // 학습 종료한 본문은 숨겨요 (기록은 그대로)
     if (!PS.asg.length) return;
     const [p, s, pr, sr, ms] = await Promise.all([
       sb.from('passages').select('*'),
@@ -85,7 +87,7 @@ function pStepOpen(pid, step) {
   return i <= 0 || !!pProg(pid, st[i - 1][0]);
 }
 function pDue() {
-  const t = kstToday(), ids = new Set(PS.sents.map(s => s.id));
+  const t = kstToday(), ids = new Set(PS.sents.filter(s => !(PS.arch && PS.arch.has('passage:' + s.passage_id))).map(s => s.id));   // 학습 종료한 본문 문장은 복습에서 빼요
   return PS.srs.filter(r => r.due_on <= t && ids.has(r.sentence_id)).sort((a, b) => a.due_on.localeCompare(b.due_on) || a.box - b.box);
 }
 

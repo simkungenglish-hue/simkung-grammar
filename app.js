@@ -168,6 +168,11 @@ const ST = { asg: [], concepts: [], questions: [], attempts: [], decks: [], vide
 const NAESIN_RE = /(동아|천재|비상|YBM|와이비엠|능률|지학|미래엔|금성|대교|두산|좋은책|교과서)/;
 const isNaesin = a => NAESIN_RE.test((a.units && a.units.school_book) || '');
 
+/* 원장님이 「학습 종료」한 학습의 이름표 (문법 교재 이름, vocab:단어장, passage:본문, iverb) — 학생 화면에서 숨겨요 */
+async function myArchKeys() {
+  try { const r = await S.sb.from('book_archive').select('school_book').eq('student_id', S.user.id); return new Set(r.error ? [] : (r.data || []).map(x => x.school_book)); }
+  catch (e) { return new Set(); }
+}
 async function loadStudent() {
   const u = S.user.id;
   const [a, c, q, t] = await Promise.all([

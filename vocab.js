@@ -102,6 +102,8 @@ async function loadVocab() {
     const a = await sb.from('vocab_assignments').select('*').eq('student_id', u).order('created_at');
     if (a.error) { VS.ok = false; return; }           // 어휘 DB(schema11) 설치 전이면 어휘 칸을 숨겨요
     VS.asg = a.data || [];
+    VS.arch = typeof myArchKeys === 'function' ? await myArchKeys() : new Set();
+    VS.asg = VS.asg.filter(x => !VS.arch.has('vocab:' + x.book_id));   // 학습 종료한 단어장은 숨겨요 (기록은 그대로)
     VS.ok = true;
     if (!VS.asg.length) { VS.books = []; VS.units = []; VS.items = []; return; }
     const since = new Date(Date.now() - 70 * 864e5).toISOString();
@@ -152,7 +154,8 @@ function vStars() {
   return steps + passed * 2 + rev;
 }
 function vDue() {
-  const t = kstToday(), ids = new Set(VS.items.map(i => i.id));
+  const offU = new Set(VS.units.filter(u => VS.arch && VS.arch.has('vocab:' + u.book_id)).map(u => u.id));   // 학습 종료한 단어장 단어는 복습에서 빼요
+  const t = kstToday(), ids = new Set(VS.items.filter(i => !offU.has(i.unit_id)).map(i => i.id));
   return VS.srs.filter(r => r.due_on <= t && ids.has(r.item_id)).sort((a, b) => a.due_on.localeCompare(b.due_on) || a.box - b.box);
 }
 function vMastered() { return VS.srs.filter(r => r.box >= 6).length; }
