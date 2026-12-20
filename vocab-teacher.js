@@ -41,7 +41,7 @@ const vtUnits = bookId => VT.units.filter(u => u.book_id === bookId).sort((a, b)
 const vtItems = unitId => VT.items.filter(i => i.unit_id === unitId).sort((a, b) => a.ord - b.ord);
 const vtBookItems = bookId => { const ids = new Set(vtUnits(bookId).map(u => u.id)); return VT.items.filter(i => ids.has(i.unit_id)); };
 const V_SCHOOL_GRADES = ['중1', '중2', '중3'];
-const vtLevelLabel = b => b.kind === 'school' ? `내신 ${[b.school_grade, b.publisher].filter(Boolean).join(' · ') || '교과어휘'}` : b.level ? `${b.level}${V_LEVEL_GRADE[b.level] ? ' · ' + V_LEVEL_GRADE[b.level] : ''}` : '레벨 미정';
+const vtLevelLabel = b => b.kind === 'school' ? `내신 ${[b.school_grade, b.publisher].filter(Boolean).join(' · ') || '교과어휘'}` : b.level ? `${b.level}${V_LEVEL_GRADE[b.level] ? ' · ' + V_LEVEL_GRADE[b.level] : ''}` : vBand(b);
 const vtUnitWord = b => (b && b.kind === 'school') ? '과' : '유닛';
 const vtDefaults = b => (b && b.kind === 'school') ? { ...V_DEFAULT, units_per_day: 0, sequential: false } : { ...V_DEFAULT, sequential: true };
 function vtAsgUnits(a) { const c = { ...vtDefaults(vtBook(a.book_id)), ...(a.settings || {}) }; return vtUnits(a.book_id).filter(u => u.ord >= (a.start_ord || 1) && (!Array.isArray(c.only) || !c.only.length || c.only.includes(u.ord))); }
@@ -217,7 +217,7 @@ function vtAssign() {
       <td><button class="btn ghost small" data-ea="${a.id}">설정</button> <button class="btn ghost small" data-da="${a.id}">해제</button></td></tr>`;
   }).join('');
   $('#vb').innerHTML = `<div class="card"><h2>단어장 배정하기</h2>
-    ${pub.length ? `<label>단어장</label><select id="abk">${pub.map(b => `<option value="${b.id}" ${b.id === sel ? 'selected' : ''}>${esc(b.title)} (${esc(vtLevelLabel(b))} · ${vtUnits(b.id).length}유닛)</option>`).join('')}</select>
+    ${pub.length ? `<label>단어장</label><select id="abk">${['초등', '중등', '고등'].map(bd => { const l = pub.filter(b => vBand(b) === bd); return l.length ? `<optgroup label="${bd} 어휘">${l.map(b => `<option value="${b.id}" ${b.id === sel ? 'selected' : ''}>${esc(b.title)} (${esc(vtLevelLabel(b))} · ${vtUnits(b.id).length}유닛)</option>`).join('')}</optgroup>` : ''; }).join('')}</select>
     <label style="margin-top:10px">학생 고르기</label><div class="picks" id="apk">${T.students.map(s => `<label class="pick"><input type="checkbox" value="${s.id}"> ${esc(s.name)} <span class="tiny">${esc(s.grade)}</span></label>`).join('')}</div>
     <div id="aset">${vtSettingsForm(vtDefaults(vtBook(sel)), 1, vtBook(sel))}</div>
     <button class="btn" id="asave" style="margin-top:12px">배정하기</button>
@@ -315,17 +315,14 @@ function vtBooks() {
   if (VT.bookId && vtBook(VT.bookId)) return vtBookEdit(VT.bookId);
   const card = b => {
     const us = vtUnits(b.id), n = vtBookItems(b.id).length, stu = VT.asg.filter(a => a.book_id === b.id).length;
-    return `<button class="bcard" data-bk="${b.id}"><b>${esc(b.title)}</b><span>${b.kind === 'school' && b.publisher ? esc(b.publisher) + ' · ' : ''}${us.length}${vtUnitWord(b)} · ${n}단어${stu ? ` · ${stu}명 배정` : ''}</span>${b.status === 'published' ? '<span class="badge ok">학생에게 공개</span>' : '<span class="badge warn">검수 중(비공개)</span>'}</button>`;
+    return `<button class="bcard" data-bk="${b.id}"><b>${esc(b.title)}</b><span>${b.kind === 'school' || b.level ? esc(vtLevelLabel(b)) + ' · ' : ''}${us.length}${vtUnitWord(b)} · ${n}단어${stu ? ` · ${stu}명 배정` : ''}</span>${b.status === 'published' ? '<span class="badge ok">학생에게 공개</span>' : '<span class="badge warn">검수 중(비공개)</span>'}</button>`;
   };
-  const byLv = {}, bySc = {};
-  for (const b of VT.books) {
-    if (b.kind === 'school') (bySc[b.school_grade || '-'] = bySc[b.school_grade || '-'] || []).push(b);
-    else (byLv[b.level || '-'] = byLv[b.level || '-'] || []).push(b);
-  }
-  const lvG = V_LEVELS.map(l => l[0]).concat(['-']).filter(l => byLv[l]).map(l => `<div class="vt-lv"><h3>${l === '-' ? '레벨 미정' : `레벨 ${l} <span class="tiny">${V_LEVEL_GRADE[l]}</span>`}</h3><div class="bgrid">${byLv[l].map(card).join('')}</div></div>`).join('');
-  const scG = V_SCHOOL_GRADES.concat(['-']).filter(g => bySc[g]).map(g => `<div class="vt-lv"><h3>${g === '-' ? '학년 미정' : g}</h3><div class="bgrid">${bySc[g].map(card).join('')}</div></div>`).join('');
-  const groups = `<div class="vt-track"><h2><span class="vkind level">레벨 어휘</span> C~J · 초3~중3</h2>${lvG || '<p class="muted">아직 레벨 단어장이 없어요.</p>'}</div>
-    <div class="vt-track"><h2><span class="vkind school">내신</span> 교과어휘 · 중1 · 중2 · 중3</h2>${scG || '<p class="muted">아직 내신 교과어휘가 없어요. 교과서·자습서의 과별 단어 목록(PDF·엑셀)을 올리면 과별로 만들어져요.</p>'}</div>`;
+  // 초등 · 중등 · 고등으로 나누고, 그 안에서는 교재(레벨·학년 순)별로 보여요
+  const rank = b => b.kind === 'school' ? 100 + V_SCHOOL_GRADES.indexOf(b.school_grade) : V_LEVELS.findIndex(l => l[0] === b.level);
+  const groups = ['초등', '중등', '고등'].map(bd => {
+    const list = VT.books.filter(b => vBand(b) === bd).sort((x, y) => rank(x) - rank(y) || String(x.title).localeCompare(String(y.title), 'ko', { numeric: true }));
+    return `<div class="vt-track"><h2>${bd} 어휘 <span class="tiny">교재 ${list.length}권</span></h2>${list.length ? `<div class="bgrid">${list.map(card).join('')}</div>` : '<p class="muted">아직 단어장이 없어요.</p>'}</div>`;
+  }).join('');
   $('#vb').innerHTML = `<div class="card"><div class="row between"><div><h2 style="margin:0">단어장</h2><div class="muted">엑셀·CSV·PDF를 올리면 유닛별 단어장이 만들어져요. 검수한 뒤 공개하면 학생이 볼 수 있어요.</div></div>
       <div class="row"><button class="btn" id="imp">+ 파일로 새 단어장</button><button class="btn ghost" id="tpl">엑셀 양식 받기</button>${typeof vtImportEgu === 'function' && !VT.books.some(b => /EGU/i.test(b.title)) ? '<button class="btn ghost" id="egu">📗 EGU 1권 넣기</button>' : ''}</div></div></div>
     ${groups}`;
@@ -351,7 +348,7 @@ function vtBookEdit(bookId) {
     <div class="card"><div class="row between"><h2 style="margin:0">${esc(b.title)}</h2>${b.status === 'published' ? '<span class="badge ok">학생에게 공개 중</span>' : '<span class="badge warn">검수 중(비공개)</span>'}</div>
       <div class="setgrid" style="margin-top:10px"><div><label>단어장 이름</label><input type="text" id="bt" value="${esc(b.title)}"></div>
         ${b.kind === 'school' ? `<div><label>학년</label>${vtGradeSelect('bsg', b.school_grade)}</div><div><label>교과서 (출판사·저자)</label><input type="text" id="bpb" value="${esc(b.publisher)}" placeholder="예: 동아(윤정미)"></div>`
-        : `<div><label>레벨</label>${vtLevelSelect('bl', b.level)}</div><div><label>대상 학년 (메모)</label><input type="text" id="bg" value="${esc(b.grade_band)}" placeholder="예: 초5~6"></div>`}</div>
+        : `<div><label>구분</label><select id="bbd">${['초등', '중등', '고등'].map(x => `<option ${vBand(b) === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div><div><label>레벨</label>${vtLevelSelect('bl', b.level)}</div><div><label>대상 학년 (메모)</label><input type="text" id="bg" value="${esc(b.grade_band)}" placeholder="예: 초5~6"></div>`}</div>
       <div class="row" style="margin-top:10px"><button class="btn ghost" id="binfo">정보 저장</button>
         ${b.status === 'published' ? '<button class="btn ghost" id="bpub">비공개로 돌리기</button>' : '<button class="btn" id="bpub">학생에게 공개</button>'}
         <button class="btn ghost" id="bprint">이 단어장 시험지</button><button class="btn ghost" id="bdel" style="margin-left:auto">단어장 삭제</button></div></div>
@@ -365,7 +362,7 @@ function vtBookEdit(bookId) {
   $('#bk').onclick = e => { e.preventDefault(); VT.bookId = null; vtBooks(); };
   $('#binfo').onclick = async () => {
     const up = b.kind === 'school' ? { title: $('#bt').value.trim() || b.title, school_grade: $('#bsg').value, publisher: $('#bpb').value.trim() }
-      : { title: $('#bt').value.trim() || b.title, level: $('#bl').value, grade_band: $('#bg').value.trim() };
+      : { title: $('#bt').value.trim() || b.title, level: $('#bl').value, grade_band: $('#bg').value.trim(), band: $('#bbd').value };
     const { error } = await S.sb.from('vocab_books').update(up).eq('id', b.id); if (error) return toast(errText(error));
     Object.assign(b, up); toast('저장했어요'); vtBookEdit(bookId);
   };

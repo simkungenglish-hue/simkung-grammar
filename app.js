@@ -101,7 +101,7 @@ function shell(inner, extraTop = '') {
     <button class="btn small" id="pvBack">← 교사관리로 돌아가기</button></div>` : '';
   app().innerHTML = pvBar + `
   <header class="topbar noprint">
-    <div class="brand"><span class="logo"><svg viewBox="0 0 24 24" width="20" height="20" fill="#fff"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.6 5 5.9 5c2 0 3.4 1.1 4.1 2.4C10.700 6.100 12.100 5 14.100 5c3.300 0 5 3.400 3.500 6.800C19.500 16.400 12 21 12 21z" transform="translate(0 -.5)"/></svg></span><div class="bt"><b>스텔라의 심쿵영어</b><small>어휘 · 문법 학습</small></div></div>
+    <div class="brand"><span class="logo"><svg viewBox="0 0 24 24" width="20" height="20" fill="#fff"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.6 5 5.9 5c2 0 3.4 1.1 4.1 2.4C10.700 6.100 12.100 5 14.100 5c3.300 0 5 3.400 3.500 6.800C19.500 16.400 12 21 12 21z" transform="translate(0 -.5)"/></svg></span><div class="bt"><b>심쿵에듀</b><small>스텔라의 심쿵영어</small></div></div>
     <div class="tright">${extraTop}<span class="who">${esc(who)}</span>
       <button class="btn ghost small" id="btnPw">비밀번호</button>
       <button class="btn ghost small" id="btnOut">로그아웃</button></div>
@@ -137,8 +137,8 @@ async function boot() {
 function loginView(msg = '') {
   app().innerHTML = `<div class="wrap" style="max-width:420px;padding-top:8vh">
     <div class="card">
-      <h1 style="color:var(--coral-deep)">스텔라의 심쿵영어</h1>
-      <p class="muted">어휘 · 문법 학습에 로그인하세요.</p>
+      <h1 style="color:var(--coral-deep)">심쿵에듀</h1>
+      <p class="muted">스텔라의 심쿵영어 · 어휘 · 문법 학습에 로그인하세요.</p>
       ${msg ? `<div class="result bad">${esc(msg)}</div>` : ''}
       <form id="lf">
         <label for="em">이메일(아이디)</label><input id="em" type="email" autocomplete="username" required>

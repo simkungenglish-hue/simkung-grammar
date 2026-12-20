@@ -33,9 +33,18 @@ function vCfg(a) {
     unit_steps: s.unit_steps && typeof s.unit_steps === 'object' ? s.unit_steps : null,   // 유닛(Day)마다 따로 고른 단계 {유닛번호: [단계…]} — 있으면 이 유닛은 그 단계만   // 원장님이 학생·교재별로 고른 학습 단계 (없으면 기본 5단계 + 테스트)
     sequential: s.sequential ?? !school, only: Array.isArray(s.only) && s.only.length ? s.only.map(Number) : null };
 }
+// 어휘 영역 구분(초등·중등·고등): 단어장에 정해 둔 값이 먼저, 없으면 레벨·학년으로 정해요
+function vBand(bk) {
+  if (!bk) return '중등';
+  if (bk.band) return bk.band;
+  const g = String(bk.kind === 'school' ? bk.school_grade : bk.grade_band || '');
+  if (bk.kind !== 'school' && bk.level) return 'CDEF'.includes(bk.level) ? '초등' : '중등';
+  return /고/.test(g) ? '고등' : /초/.test(g) ? '초등' : '중등';
+}
 function vBookLabel(bk) {
   if (!bk) return '';
   if (bk.kind === 'school') return `<span class="vkind school">내신</span>${esc([bk.school_grade, bk.publisher].filter(Boolean).join(' · '))}`;
+  if (!bk.level) return `<span class="vkind level">${vBand(bk)}</span>${esc(bk.note || '')}`;
   return `<span class="vkind level">레벨 ${esc(bk.level || '-')}</span>${esc(bk.grade_band || '')}`;
 }
 function vUnitName(u) { if (!u) return ''; const bk = vBook(u.book_id); return u.title || ((bk && bk.kind === 'school' ? 'Lesson ' : 'Unit ') + u.ord); }
@@ -248,8 +257,9 @@ function vocabHome() {
       <div class="progress" style="margin:10px 0"><i style="width:${pct(passed, us.length) || 0}%"></i></div>
       <div class="uchips">${chips}</div>${sch ? '<div class="tiny" style="margin-top:6px">시험 범위 과는 순서 상관없이 바로 공부할 수 있어요.</div>' : ''}</div>`;
   };
-  const lv = VS.asg.filter(a => (vBook(a.book_id) || {}).kind !== 'school'), sc = VS.asg.filter(a => (vBook(a.book_id) || {}).kind === 'school');
-  const books = (lv.length && sc.length ? '<h2 class="sect">레벨 어휘</h2>' : '') + lv.map(bookCard).join('') + (sc.length ? '<h2 class="sect">📘 내신 대비 교과어휘</h2>' + sc.map(bookCard).join('') : '');
+  // 초등 · 중등 · 고등으로 나누고, 그 안에 교재(단어장)별로 보여요
+  const books = ['초등', '중등', '고등'].map(bd => [bd, VS.asg.filter(a => vBand(vBook(a.book_id)) === bd)]).filter(x => x[1].length)
+    .map(([bd, list]) => `<h2 class="sect">${bd} 어휘</h2>` + list.map(bookCard).join('')).join('');
   shell(`<p><a href="#" id="back">← 처음으로</a></p>
     <div class="vstats">
       <div class="vstat"><b>🔥 ${streak}일</b><span>연속 학습</span></div>
@@ -295,8 +305,9 @@ function vUnitHome(unitId) {
     return `<div class="vstep ${p ? 'done' : ''}"><div class="vs-ic">${V_ICON[k]}</div><div class="vs-t"><b>${n} <span class="tiny">(선택)</span></b><div class="tiny">${d}</div>${p ? `<span class="badge ok">✓ ${p.score}/${p.total}</span>` : ''}</div>
       <button class="btn small ${p ? 'ghost' : ''}" data-step="${k}">${p ? '다시' : '시작'}</button></div>`;
   }).join('');
+  const g = u.guide, guide = g ? `<div class="card vguide">${g.image ? `<img src="${esc(g.image)}" alt="">` : ''}<div><b>🌱 ${esc(g.title || '')}</b>${g.formula ? `<p>${esc(g.formula)}</p>` : ''}${g.point ? `<p class="muted">${esc(g.point)}</p>` : ''}</div></div>` : '';
   shell(`<p><a href="#" id="back">← 어휘 홈</a></p>
-    <h1>${esc(vUnitName(u))} <span class="tiny">${items.length}개</span></h1>
+    <h1>${esc(vUnitName(u))} <span class="tiny">${items.length}개</span></h1>${guide}
     <div class="card"><div class="vsteps">${prevRow}${rows}${extraRows}</div>
     <p class="tiny" style="margin-top:10px">테스트에서 ${vCfg(a).pass_pct}% 이상 맞히면 통과예요. 통과하면 🎮 게임이 열려요!</p></div>`);
   $('#back').onclick = e => { e.preventDefault(); vocabHome(); };
@@ -347,6 +358,7 @@ function vLook(unitId, items, i = 0) {
   const it = items[i], a = vAsgOfUnit(unitId), cfg = vCfg(a);
   shell(`${vTop(unitId, 'look', i + 1, items.length)}
     <div class="card fcard">
+      ${it.image ? `<img class="fc-img" src="${esc(it.image)}" alt="">` : ''}
       <div class="fc-word">${esc(it.word)} ${vSpk(it.word)}</div>
       ${it.pos ? `<div class="fc-pos">${esc(it.pos)}</div>` : ''}
       <div class="fc-mean">${esc(it.meaning)}</div>
@@ -386,8 +398,9 @@ function vMemo(unitId, items, practice = false) {
     const it = M.q[0];
     shell(`${vTop(unitId, 'memorize', M.known.size, M.n)}
       <div class="card fcard tap" id="fc">
+        ${it.image ? `<img class="fc-img" src="${esc(it.image)}" alt="">` : ''}
         <div class="fc-word">${esc(it.word)} ${vSpk(it.word)}</div>
-        ${M.flip ? `<div class="fc-mean">${esc(it.meaning)}</div>${it.phrase ? `<div class="fc-box"><b>${esc(it.phrase)}</b><div>${esc(it.phrase_ko)}</div></div>` : ''}` : '<div class="fc-hint">뜻이 떠오르면 카드를 눌러 확인해요</div>'}
+        ${M.flip ? `<div class="fc-mean">${esc(it.meaning)}</div>${it.root_note ? `<div class="tiny">🌱 ${esc(it.root_note)}</div>` : ''}${it.phrase ? `<div class="fc-box"><b>${esc(it.phrase)}</b><div>${esc(it.phrase_ko)}</div></div>` : ''}` : '<div class="fc-hint">뜻이 떠오르면 카드를 눌러 확인해요</div>'}
       </div>
       ${M.flip ? `<div class="row vtwo"><button class="btn ghost big" id="no">🤔 헷갈려요</button><button class="btn big" id="yes">😊 알아요</button></div>` : '<button class="btn big" id="show" style="width:100%">뜻 보기</button>'}`);
     vBack(unitId); vBindSpk();

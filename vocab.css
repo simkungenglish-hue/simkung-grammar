@@ -43,6 +43,10 @@
 
 /* 단어 카드 */
 .fcard { text-align: center; padding: 26px 18px; }
+.fc-img { display: block; width: min(260px, 70%); margin: 0 auto 12px; border-radius: 14px; }
+.vguide { display: flex; gap: 14px; align-items: flex-start; }
+.vguide img { width: 120px; flex: none; border-radius: 12px; }
+.vguide p { margin: 6px 0 0; }
 .fcard.tap { cursor: pointer; min-height: 220px; display: flex; flex-direction: column; justify-content: center; }
 .fc-word { font-size: 2.3rem; font-weight: 800; letter-spacing: -.02em; line-height: 1.2; word-break: break-word; font-family: 'Pretendard', system-ui, sans-serif; }
 .fc-word.sm { font-size: 1.9rem; }
