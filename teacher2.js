@@ -631,16 +631,15 @@ function nextGrade(g) {
 function tabAccounts() {
   const rows = T.students.map(s => `<div class="stage" style="margin-bottom:6px;align-items:flex-start">
     <div><b>${esc(s.name || '(이름 없음)')}</b> <span class="badge">${esc(s.grade || '학년 없음')}</span>
-      <div class="tiny">아이디: ${esc(s.login_id || '(아직 없음 · DB 업데이트 필요)')}</div></div>
+      <div class="tiny">${s.pin_set ? '이름 + 숫자 4자리로 로그인' : `<span class="badge warn">4자리 번호 없음</span> 예전 아이디(${esc(s.login_id || '-')})로만 로그인돼요`}</div></div>
     <div class="row" style="flex-wrap:wrap;justify-content:flex-end"><button class="btn small ghost" data-ed="${s.id}">정보 수정</button><button class="btn small ghost" data-rp="${s.id}">비밀번호 다시 정하기</button><button class="btn small ghost" data-dl="${s.id}">삭제</button></div></div>`).join('');
   $('#tb').innerHTML = `<div class="card"><h2>학생 계정 만들기</h2>
-    <p class="muted">만든 비밀번호는 만들 때 한 번만 보여 주니 바로 학생에게 알려 주세요.</p>
+    <p class="muted">학생은 <b>이름</b>과 <b>숫자 4자리 비밀번호</b>로 로그인해요. 비밀번호는 만들 때 한 번만 보여 주니 바로 학생에게 알려 주세요.</p>
     <div class="grid2"><div><label>이름</label><input type="text" id="cn" placeholder="예: 홍길동"></div>
     <div><label>학년</label><input type="text" id="cg" placeholder="예: 중3"></div>
-    <div><label>로그인 아이디</label><input type="text" id="ce" placeholder="예: hong01 (또는 이메일)" autocapitalize="off"></div>
-    <div><label>비밀번호 (6자 이상)</label><div class="row" style="flex-wrap:nowrap"><input type="text" id="cp" autocomplete="off"><button class="btn ghost small" id="cgen" type="button">자동 생성</button></div></div></div>
+    <div><label>비밀번호 (숫자 4자리)</label><div class="row" style="flex-wrap:nowrap"><input type="text" id="cp" inputmode="numeric" maxlength="4" autocomplete="off"><button class="btn ghost small" id="cgen" type="button">자동 생성</button></div></div></div>
     <div class="row" style="margin-top:10px"><button class="btn" id="cmk">학생 계정 만들기</button></div>
-    <p class="tiny">아이디에 @가 없으면 뒤에 <b>@${ID_DOMAIN}</b>이 자동으로 붙어요. 학생은 로그인 화면에 붙은 전체 주소(예: hong01@${ID_DOMAIN})를 입력해야 해요.</p></div>
+    <p class="tiny">이름이 같은 학생이 있으면 비밀번호를 서로 다르게 해야 해요. 여러 번 틀리면 10분 동안 잠겨요.</p></div>
     <div class="card"><div class="row between"><h2>등록된 학생 (${T.students.length}명)</h2><button class="btn small" id="promo">새 학년으로 올리기</button></div>
     <p class="tiny">학년이 바뀌면 "정보 수정"에서 고치거나, 해가 바뀔 때 "새 학년으로 올리기"로 한꺼번에 올려요. 바뀐 학년은 날짜와 함께 기록돼 성장 리포트에 쓰여요.</p>
     ${rows || '<p class="muted">아직 학생이 없어요.</p>'}</div>`;
@@ -655,7 +654,7 @@ async function editStudentModal(id) {
   const m = modal(`<h2>학생 정보 수정</h2>
     <label>이름</label><input type="text" id="en" value="${esc(s.name)}">
     <label>학년</label><input type="text" id="eg" value="${esc(s.grade)}" placeholder="예: 중3">
-    <p class="tiny">아이디: ${esc(s.login_id || '-')} (아이디는 바꿀 수 없어요)</p>
+    <p class="tiny">학생은 여기 적힌 이름과 숫자 4자리 비밀번호로 로그인해요. 이름을 바꾸면 로그인할 때 쓰는 이름도 바뀌어요.</p>
     ${hist ? `<p class="tiny"><b>학년 기록</b> ${hist}</p>` : ''}
     <div class="row" style="margin-top:14px"><button class="btn" id="esv">저장</button><button class="btn ghost" id="ecl">닫기</button></div>`);
   $('#ecl').onclick = () => m.remove();
@@ -693,6 +692,14 @@ function genPw() {
   for (const x of a) out += c[x % c.length];
   return out;
 }
+function genPin() { const a = new Uint32Array(1); crypto.getRandomValues(a); return String(a[0] % 10000).padStart(4, '0'); }
+// 학생의 숫자 4자리 비밀번호 정하기. 잘 되면 '' , 안 되면 이유를 돌려줘요.
+async function setPin(userId, pin) {
+  const { data, error } = await S.sb.rpc('set_login_pin', { p_user: userId, p_pin: pin });
+  if (error) return errText(error);
+  if (data && data.error) return { dup: '같은 이름의 다른 학생과 번호가 겹쳐요. 다른 번호로 정해 주세요.', noname: '이름이 비어 있어요. 먼저 이름을 넣어 주세요.', bad: '숫자 4자리로 적어 주세요.' }[data.error] || '정하지 못했어요.';
+  return '';
+}
 async function callManage(body) {
   const { data, error } = await S.sb.functions.invoke('manage-students', { body });
   if (error) {
@@ -706,39 +713,44 @@ async function callManage(body) {
 }
 function credModal(title, id, pw) {
   const m = modal(`<h2>${esc(title)}</h2><p>학생에게 아래 정보를 알려 주세요. 비밀번호는 지금만 볼 수 있어요.</p>
-    <div class="kv"><div>아이디</div><div><b>${esc(id)}</b></div><div>비밀번호</div><div><b>${esc(pw)}</b></div></div>
+    <div class="kv"><div>이름</div><div><b>${esc(id)}</b></div><div>비밀번호</div><div><b>${esc(pw)}</b></div></div>
     <div class="row" style="margin-top:14px"><button class="btn" id="cmc">닫기</button></div>`);
   $('#cmc').onclick = () => m.remove();
 }
 function bindAccounts() {
-  $('#cgen').onclick = () => { $('#cp').value = genPw(); };
+  $('#cgen').onclick = () => { $('#cp').value = genPin(); };
   $('#cmk').onclick = async () => {
-    const name = $('#cn').value.trim(), grade = $('#cg').value.trim(); let id = $('#ce').value.trim(), pw = $('#cp').value;
-    if (!name || !id) return toast('이름과 아이디를 입력해 주세요');
-    if (!pw) { pw = genPw(); }
-    if (!id.includes('@')) id = id.toLowerCase().replace(/\s+/g, '') + '@' + ID_DOMAIN;
+    const name = $('#cn').value.trim(), grade = $('#cg').value.trim(), pin = $('#cp').value.trim() || genPin();
+    if (!name) return toast('이름을 입력해 주세요');
+    if (!/^[0-9]{4}$/.test(pin)) return toast('비밀번호는 숫자 4자리로 적어 주세요');
+    const id = 's' + genPw() + '@' + ID_DOMAIN;   // 안에서만 쓰는 계정 주소 (학생은 이름으로 로그인)
     const btn = $('#cmk'); btn.disabled = true;
     try {
-      await callManage({ action: 'create', name, grade, email: id, password: pw });
-      credModal('학생 계정을 만들었어요', id, pw);
+      await callManage({ action: 'create', name, grade, email: id, password: genPw() + genPw() });
+      await loadTeacher();
+      const s = T.students.find(x => x.login_id === id) || T.students.filter(x => x.name === name).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0];
+      const err = s ? await setPin(s.id, pin) : '만든 계정을 찾지 못했어요';
+      if (err) toast(`계정은 만들었지만 비밀번호를 정하지 못했어요: ${err} 아래 「비밀번호 다시 정하기」로 정해 주세요.`, 7000);
+      else credModal('학생 계정을 만들었어요', name, pin);
       await loadTeacher(); tabAccounts();
     } catch (e) { toast(e.message, 5000); btn.disabled = false; }
   };
   document.querySelectorAll('[data-rp]').forEach(b => b.onclick = () => {
     const s = T.sById[b.dataset.rp];
     const m = modal(`<h2>비밀번호 다시 정하기 · ${esc(s.name)}</h2>
-      <p>학생이 입력하기 쉬운 비밀번호를 직접 적어 주세요. (6자 이상) 기존 비밀번호는 못 쓰게 돼요.</p>
-      <div class="row" style="flex-wrap:nowrap"><input type="text" id="rpw" autocomplete="off" placeholder="새 비밀번호 (6자 이상)" style="flex:1"><button class="btn ghost small" id="rgen" type="button">자동 생성</button></div>
+      <p>숫자 4자리로 적어 주세요. 학생은 <b>이름</b>과 이 번호로 로그인해요. 기존 비밀번호는 못 쓰게 되지만, 지금 로그인돼 있는 기기는 그대로 유지돼요.</p>
+      <div class="row" style="flex-wrap:nowrap"><input type="text" id="rpw" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="새 비밀번호 (숫자 4자리)" style="flex:1"><button class="btn ghost small" id="rgen" type="button">자동 생성</button></div>
       <div class="row" style="margin-top:14px"><button class="btn" id="rok">비밀번호 바꾸기</button><button class="btn ghost" id="rno">취소</button></div>`);
     $('#rpw').focus();
-    $('#rgen').onclick = () => { $('#rpw').value = genPw(); };
+    $('#rgen').onclick = () => { $('#rpw').value = genPin(); };
     $('#rno').onclick = () => m.remove();
     $('#rok').onclick = async () => {
       const pw = $('#rpw').value.trim();
-      if (pw.length < 6) return toast('비밀번호는 6자 이상으로 적어 주세요');
+      if (!/^[0-9]{4}$/.test(pw)) return toast('비밀번호는 숫자 4자리로 적어 주세요');
       const btn = $('#rok'); btn.disabled = true;
-      try { await callManage({ action: 'reset', user_id: s.id, password: pw }); m.remove(); credModal('새 비밀번호예요 · ' + s.name, '(기존 아이디 그대로)', pw); }
-      catch (e) { toast(e.message, 5000); btn.disabled = false; }
+      const err = await setPin(s.id, pw);
+      if (err) { toast(err, 5000); btn.disabled = false; return; }
+      m.remove(); credModal('새 비밀번호예요 · ' + s.name, s.name, pw); await loadTeacher(); tabAccounts();
     };
   });
   document.querySelectorAll('[data-dl]').forEach(b => b.onclick = async () => {

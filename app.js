@@ -112,11 +112,11 @@ function shell(inner, extraTop = '') {
   $('#btnPw').onclick = changePw;
 }
 async function changePw() {
-  const pw = prompt('새 비밀번호를 입력하세요 (6자 이상)');
+  const pw = (prompt('새 비밀번호를 입력하세요 (숫자 4자리)') || '').trim();
   if (!pw) return;
-  if (pw.length < 6) { toast('6자 이상으로 해주세요'); return; }
-  const { error } = await S.sb.auth.updateUser({ password: pw });
-  toast(error ? '변경하지 못했어요: ' + error.message : '비밀번호를 바꿨어요');
+  if (!/^[0-9]{4}$/.test(pw)) { toast('숫자 4자리로 해주세요'); return; }
+  const { data, error } = await S.sb.rpc('set_login_pin', { p_user: null, p_pin: pw });   // 지금 로그인된 기기는 그대로 유지돼요
+  toast(error ? '변경하지 못했어요: ' + error.message : data && data.error === 'dup' ? '같은 이름의 다른 계정과 번호가 겹쳐요. 다른 번호로 해주세요' : data && data.error ? '변경하지 못했어요' : '비밀번호를 바꿨어요. 다음부터 이름과 이 번호로 로그인해요', 5000);
 }
 
 /* ---------- 시작 / 로그인 ---------- */
@@ -141,16 +141,24 @@ function loginView(msg = '') {
       <p class="muted">스텔라의 심쿵영어 · 어휘 · 문법 학습에 로그인하세요.</p>
       ${msg ? `<div class="result bad">${esc(msg)}</div>` : ''}
       <form id="lf">
-        <label for="em">이메일(아이디)</label><input id="em" type="email" autocomplete="username" required>
-        <label for="pw">비밀번호</label><input id="pw" type="password" autocomplete="current-password" required>
+        <label for="em">이름</label><input id="em" type="text" autocomplete="username" placeholder="예: 홍길동" required>
+        <label for="pw">비밀번호 (숫자 4자리)</label><input id="pw" type="password" inputmode="numeric" autocomplete="current-password" required>
         <div style="margin-top:14px"><button class="btn" style="width:100%" type="submit">로그인</button></div>
       </form>
       <p class="tiny" style="margin-top:12px">로그인이 안 되면 원장님께 말씀해 주세요.</p>
     </div></div>`;
   $('#lf').onsubmit = async e => {
     e.preventDefault();
-    const { data, error } = await S.sb.auth.signInWithPassword({ email: $('#em').value.trim(), password: $('#pw').value });
-    if (error) return loginView('이메일 또는 비밀번호가 맞지 않아요.');
+    let email = $('#em').value.trim(), password = $('#pw').value;
+    if (!email.includes('@')) {   // 이름 + 숫자 4자리. (@가 들어 있으면 예전 아이디·비밀번호 방식 그대로)
+      const { data: r, error: e1 } = await S.sb.rpc('name_login', { p_name: email, p_pin: password.trim() });
+      if (e1 || !r) return loginView('연결하지 못했어요. 잠시 뒤 다시 해 주세요.');
+      if (r.error) return loginView({ bad: '이름과 숫자 4자리 비밀번호를 넣어 주세요.', locked: '여러 번 틀려서 잠겼어요. 10분 뒤에 다시 해 주세요.', locked_day: '너무 많이 틀려서 오늘은 잠겼어요. 원장님께 말씀해 주세요.',
+        wrong: '이름 또는 비밀번호가 맞지 않아요.' + (r.left > 0 ? ` (${r.left}번 더 틀리면 10분 동안 잠겨요)` : ' (10분 동안 잠겨요)') }[r.error] || '로그인하지 못했어요.');
+      email = r.email; password = r.password;
+    }
+    const { data, error } = await S.sb.auth.signInWithPassword({ email, password });
+    if (error) return loginView('이름 또는 비밀번호가 맞지 않아요.');
     afterLogin(data.user);
   };
 }
