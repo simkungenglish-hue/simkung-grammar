@@ -306,9 +306,11 @@ const NKIND = { dialog: ['💬', '대화문', '대화문 단어 · 대화문 학
 const kindOf = a => { const c = (a.units && a.units.code) || '', m = /-(dialog|reading)(-voca)?$/.exec(c) || /-(mock|hit)$/.exec(c); return m ? m[1] : 'grammar'; };
 const SLOT_ORD = ['dialog-voca', 'dialog', 'reading-voca', 'reading', 'grammar1', 'grammar2', 'grammar', 'mock', 'hit', 'exam'];
 const slotIdx = a => { const c = (a.units && a.units.code) || '', m = /-(dialog-voca|reading-voca|dialog|reading|grammar1|grammar2|grammar|mock|hit|exam)$/.exec(c); return m ? SLOT_ORD.indexOf(m[1]) : 99; };
+/* 내 학년 교과서 영상을 문법·본문 칸에 나눠 보여요 (단원 배정이 없어도 보여요) */
+const naeVids = k => ST.bootcamp ? [] : myLib().filter(v => NAESIN_RE.test(v.school_book) && (/^\d+과 본문/.test(v.title) ? 'reading' : /^\d+과 문법/.test(v.title) ? 'grammar' : '') === k);
 function naesinHub() {
   const nae = ST.asg.filter(isNaesin);
-  const cell = k => { const n = nae.filter(a => kindOf(a) === k).length, v = NKIND[k]; return `<button class="ncell ${n ? '' : 'off'}" ${n ? `data-nk="${k}"` : 'disabled'}><span class="ni">${v[0]}</span><b>${v[1]}</b><span class="tiny">${n ? `${n}단원 · ${v[2]}` : '준비 중'}</span></button>`; };
+  const cell = k => { const n = nae.filter(a => kindOf(a) === k).length, m = naeVids(k).length, v = NKIND[k]; return `<button class="ncell ${n || m ? '' : 'off'}" ${n || m ? `data-nk="${k}"` : 'disabled'}><span class="ni">${v[0]}</span><b>${v[1]}</b><span class="tiny">${[n ? `${n}단원 · ${v[2]}` : '', m ? `🎬 영상 ${m}개` : ''].filter(Boolean).join(' · ') || '준비 중'}</span></button>`; };
   shell(`<p><a href="#" id="back">← 처음으로</a></p><h1>📘 중등 내신</h1>
     <div class="ngrid">${['dialog', 'grammar', 'reading', 'mock', 'hit'].map(cell).join('')}</div>
     <p class="tiny" style="margin-top:12px">준비가 끝나는 칸부터 차례로 열려요.</p>`);
@@ -322,8 +324,9 @@ function naesinKind(k) {
     const slides = dk.length ? `<div class="card soft" style="margin:8px 0 0"><div class="tiny"><b>🎞️ 개념 수업</b> — 선생님 수업 화면으로 먼저 이해해요</div>${dk.map(d => `<button class="btn small ghost" style="margin:6px 6px 0 0" data-deck="${d.id}" data-back="gr">${esc(d.title.replace(/^\d과 /, ''))}</button>`).join('')}</div>` : '';
     return asgCard(a).replace(/<\/div>$/, '') + vidBox(a.unit_id, 'gr', true) + slides + '</div>';
   }).join('');
-  const v = NKIND[k];
-  shell(`<p><a href="#" id="back">← 내신 5칸</a></p><h1>${v[0]} ${v[1]}</h1>${cards || '<div class="card">배정된 단원이 없어요.</div>'}`);
+  const v = NKIND[k], vs = naeVids(k), bk = k === 'reading' ? 'nr' : 'gr';
+  const vbox = vs.length ? `<h2 style="margin:18px 0 8px">🎬 ${v[1]} 영상</h2>` + [...new Set(vs.map(x => x.school_book))].map(b => `<div class="card" style="padding:12px 14px;margin-bottom:8px"><b>${esc(b)}</b><div class="vgrid">${vs.filter(x => x.school_book === b).map(x => vCard(x, bk)).join('')}</div></div>`).join('') : '';
+  shell(`<p><a href="#" id="back">← 내신 5칸</a></p><h1>${v[0]} ${v[1]}</h1>${cards || (vbox ? '' : '<div class="card">배정된 단원이 없어요.</div>')}${vbox}`);
   $('#back').onclick = e => { e.preventDefault(); naesinHub(); };
   bindHome();
 }
@@ -387,7 +390,7 @@ function myLib() {
 function libCard() {
   const vs = myLib(); if (!vs.length) return '';
   const books = [...new Set(vs.map(v => v.school_book))];
-  return `<div class="card soft"><div class="row between"><div><h2 style="margin:0">🎬 영상 강의실</h2><div class="muted">${esc(books.join(' · '))} 교과서 문법 영상 ${vs.length}개</div></div><button class="btn" id="libOpen">열기</button></div></div>`;
+  return `<div class="card soft"><div class="row between"><div><h2 style="margin:0">🎬 영상 강의실</h2><div class="muted">${esc(books.join(' · '))} 영상 ${vs.length}개</div></div><button class="btn" id="libOpen">열기</button></div></div>`;
 }
 function libView() {
   const vs = myLib();
@@ -397,7 +400,7 @@ function libView() {
     const ls = [...new Set(bv.map(v => v.lesson))];
     return `<h2 style="margin:18px 0 8px">${esc(b)}</h2>` + ls.map(l => `<div class="card" style="padding:12px 14px;margin-bottom:8px"><b>${l === 99 ? '외부지문' : (l ? (/천일문/.test(b) ? 'Ch.' + l : l + '과') : '기타')}</b><div class="vgrid">${bv.filter(v => v.lesson === l).map(v => vCard(v, 'lib', String(v.title).replace(/^\d+과 /, ''))).join('')}</div></div>`).join('');
   }).join('');
-  shell(`<p><a href="#" id="back">← 처음으로</a></p><h1>🎬 영상 강의실</h1><p class="muted">교과서 과별 문법 영상이에요. 개념을 영상으로 먼저 잡고, 배정된 단원 문제로 확인해요.</p>${body || '<div class="card">아직 내 학년 영상이 없어요.</div>'}`);
+  shell(`<p><a href="#" id="back">← 처음으로</a></p><h1>🎬 영상 강의실</h1><p class="muted">교과서 과별 문법·본문 영상이에요. 영상으로 먼저 잡고, 배정된 단원 문제로 확인해요.</p>${body || '<div class="card">아직 내 학년 영상이 없어요.</div>'}`);
   $('#back').onclick = e => { e.preventDefault(); studentHome(); };
   bindVid();
 }
@@ -426,7 +429,7 @@ async function videoView(vid, back, at) {
     <p class="tiny" style="margin-top:8px">처음엔 끝까지 쭉 보고, 퀴즈가 나오면 멈추고 먼저 풀어 보세요. 마지막 '한눈에 정리'는 노트에 옮겨 적어요.</p>
     ${ch ? `<h3 style="margin-top:12px">▶ 바로가기</h3><div>${ch}</div>` : ''}
     <p style="margin-top:12px"><a class="btn small ghost" href="https://www.youtube.com/watch?v=${esc(v.yt_id)}" target="_blank" rel="noopener">유튜브 앱에서 보기</a></p></div>`);
-  const home = () => { vidStop(); back === 'lib' ? libView() : back === 'gr' ? naesinGrammar() : /^u/.test(back) ? unitView(back.slice(1)) : studentHome(); };
+  const home = () => { vidStop(); back === 'lib' ? libView() : back === 'gr' ? naesinGrammar() : back === 'nr' ? naesinKind('reading') : /^u/.test(back) ? unitView(back.slice(1)) : studentHome(); };
   $('#back').onclick = e => { e.preventDefault(); home(); };
   await loadYT();
   if (!document.getElementById('ytbox')) return;

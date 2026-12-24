@@ -157,10 +157,10 @@ function studentHome() {
   const nae = ST.bootcamp ? [] : ST.asg.filter(isNaesin);
   const libN = (typeof myLib === 'function') ? myLib().length : 0;
   const tiles = `<div class="s2-tiles">
-    ${libN ? `<button class="s2-tile" id="t-lib"><div class="ic">🎬</div><b>영상 강의실</b><small>문법 영상 ${libN}개</small></button>` : ''}
+    ${libN ? `<button class="s2-tile" id="t-lib"><div class="ic">🎬</div><b>영상 강의실</b><small>문법·본문 영상 ${libN}개</small></button>` : ''}
     <button class="s2-tile" id="t-wr"><div class="ic">📝</div><b>오답노트</b><small>${wn ? `다시 볼 문제 ${wn}개` : '틀린 문제 없음'}</small></button>
     ${wn ? `<button class="s2-tile" id="t-pr"><div class="ic">🖨️</div><b>오답 프린트</b><small>문제지 + 자세한 해설</small></button>` : ''}
-    ${nae.length ? `<button class="s2-tile" id="t-nh"><div class="ic">📘</div><b>중등 내신</b><small>교과서별 시험 대비</small></button>` : ''}</div>`;
+    ${nae.length || naeVids('grammar').length || naeVids('reading').length ? `<button class="s2-tile" id="t-nh"><div class="ic">📘</div><b>중등 내신</b><small>교과서별 시험 대비</small></button>` : ''}</div>`;
   const B = [['🌱', '첫 정답', stt.total > 0], ['🔥', '3일 연속', stt.streak >= 3], ['🏃', '7일 연속', stt.streak >= 7], ['🎯', '정답률 90%', stt.acc != null && stt.acc >= 90], ['✍️', '서술형 정답', stt.perfectWrite], ['🏆', '단원 완료', fin.length > 0], ['💯', '100문제', stt.total >= 100]];
   const badges = `<div class="s2-badges">${B.map(([e, n, on]) => `<div class="s2-badge ${on ? 'on' : ''}"><div class="e">${e}</div>${n}</div>`).join('')}</div>`;
   // 어휘(게임 포함)·내신 본문 카드: 배정된 학생에게만 보여요
