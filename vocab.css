@@ -147,3 +147,16 @@ tr.clk{cursor:pointer}tr.clk:hover{background:rgba(212,84,75,.06)}
 /* 학습 단계 고르기 (원장님 배정 화면) */
 .uchip.wide { width: auto; height: auto; min-height: 36px; min-width: 0; padding: 6px 10px; border-radius: 999px; }
 .uchip.wide > span { font-size: 13px; }
+/* 어휘 현황 아래 단어장 */
+.nbks { margin-top: 26px; }
+.nbks h2 { margin: 0; }
+.nbks h3 { margin: 18px 0 8px; }
+.nbg { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.nbk { display: flex; flex-direction: column; gap: 6px; margin: 0; }
+.nbk .nbt { font-size: 1.05rem; }
+.nbk .sprog { flex: 1; }
+.nbk .nbf { margin-top: 8px; gap: 8px; }
+.nba { padding: 6px 0; border-bottom: 1px solid var(--line); }
+.nbu { max-height: 56vh; overflow: auto; }
+.nbu summary { cursor: pointer; padding: 9px 4px; border-bottom: 1px solid var(--line); }
+.nbu table { width: 100%; }
