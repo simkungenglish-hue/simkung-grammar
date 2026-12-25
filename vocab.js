@@ -34,6 +34,7 @@ function vCfg(a) {
     sequential: s.sequential ?? !school, only: Array.isArray(s.only) && s.only.length ? s.only.map(Number) : null };
 }
 // 어휘 영역 구분(초등·중등·고등): 단어장에 정해 둔 값이 먼저, 없으면 레벨·학년으로 정해요
+const vBandName = bd => bd === '고등' ? '고등 어원+어휘' : bd + ' 어휘';
 function vBand(bk) {
   if (!bk) return '중등';
   if (bk.band) return bk.band;
@@ -259,7 +260,7 @@ function vocabHome() {
   };
   // 초등 · 중등 · 고등으로 나누고, 그 안에 교재(단어장)별로 보여요
   const books = ['초등', '중등', '고등'].map(bd => [bd, VS.asg.filter(a => vBand(vBook(a.book_id)) === bd)]).filter(x => x[1].length)
-    .map(([bd, list]) => `<h2 class="sect">${bd} 어휘</h2>` + list.map(bookCard).join('')).join('');
+    .map(([bd, list]) => `<h2 class="sect">${vBandName(bd)}</h2>` + list.map(bookCard).join('')).join('');
   shell(`<p><a href="#" id="back">← 처음으로</a></p>
     <div class="vstats">
       <div class="vstat"><b>🔥 ${streak}일</b><span>연속 학습</span></div>

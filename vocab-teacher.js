@@ -131,7 +131,7 @@ function vtNowBooks() {
       <div class="row nbf"><button class="btn small ghost" data-nview="${b.id}">단어 보기</button><button class="btn small" data-nasg="${b.id}" ${pub ? '' : 'disabled title="단어장에서 학생에게 공개한 뒤 배정할 수 있어요"'}>배정하기</button></div></article>`;
   };
   return `<section class="nbks"><div class="row between"><h2>단어장</h2><div class="row">${['전체'].concat(bands).map(bd => `<button class="seg ${cur === bd ? 'on' : ''}" data-nb="${bd}">${bd} ${bd === '전체' ? VT.books.length : vtBandBooks(bd).length}</button>`).join('')}</div></div>
-    ${bands.filter(bd => cur === '전체' || cur === bd).map(bd => { const l = vtBandBooks(bd); return `<h3>${bd} 어휘</h3>${l.length ? `<div class="nbg">${l.map(card).join('')}</div>` : '<p class="muted">아직 단어장이 없어요. 위 <b>단어장</b> 탭에서 파일로 넣으면 여기에 나와요.</p>'}`; }).join('')}</section>`;
+    ${bands.filter(bd => cur === '전체' || cur === bd).map(bd => { const l = vtBandBooks(bd); return `<h3>${vBandName(bd)}</h3>${l.length ? `<div class="nbg">${l.map(card).join('')}</div>` : '<p class="muted">아직 단어장이 없어요. 위 <b>단어장</b> 탭에서 파일로 넣으면 여기에 나와요.</p>'}`; }).join('')}</section>`;
 }
 /* 단어장 내용 (유닛 > 단어·품사·뜻) */
 function vtBookView(id) {
@@ -376,7 +376,7 @@ function vtBooks() {
   // 초등 · 중등 · 고등으로 나누고, 그 안에서는 교재(레벨·학년 순)별로 보여요
   const groups = ['초등', '중등', '고등'].map(bd => {
     const list = vtBandBooks(bd);
-    return `<div class="vt-track"><h2>${bd} 어휘 <span class="tiny">교재 ${list.length}권</span></h2>${list.length ? `<div class="bgrid">${list.map(card).join('')}</div>` : '<p class="muted">아직 단어장이 없어요.</p>'}</div>`;
+    return `<div class="vt-track"><h2>${vBandName(bd)} <span class="tiny">교재 ${list.length}권</span></h2>${list.length ? `<div class="bgrid">${list.map(card).join('')}</div>` : '<p class="muted">아직 단어장이 없어요.</p>'}</div>`;
   }).join('');
   $('#vb').innerHTML = `<div class="card"><div class="row between"><div><h2 style="margin:0">단어장</h2><div class="muted">엑셀·CSV·PDF를 올리면 유닛별 단어장이 만들어져요. 검수한 뒤 공개하면 학생이 볼 수 있어요.</div></div>
       <div class="row"><button class="btn" id="imp">+ 파일로 새 단어장</button><button class="btn ghost" id="tpl">엑셀 양식 받기</button>${typeof vtImportEgu === 'function' && !VT.books.some(b => /EGU/i.test(b.title)) ? '<button class="btn ghost" id="egu">📗 EGU 1권 넣기</button>' : ''}</div></div></div>
