@@ -26,7 +26,7 @@
   drawTeacher = function () {
     const set = TABSET[T.area];
     document.body.dataset.area = T.area;
-    if (set && !set.includes(T.tab) && !(T.tab === 'students' && T.view)) T.tab = set[0];   // 학생 리포트는 어느 영역에서든 열려요
+    if (set && !set.includes(T.tab) && T.tab !== 'students') T.tab = set[0];   // 학생 리포트는 어느 영역에서든 열려요
     _draw.apply(this, arguments);
     const sh = document.querySelector('.tshell'); if (!sh) return;
     if (set) {
@@ -71,6 +71,7 @@
     const btn = { vadd: ['voc'], ivset: ['voc'], gadd: ['gram', 'nae'], padd: PT.ok ? ['nae'] : [] };
     Object.keys(btn).forEach(k => { if (btn[k].includes(T.area)) return; const b = document.getElementById(k); if (b) b.style.display = 'none'; tb.querySelectorAll(`[data-clickbtn="${k}"]`).forEach(x => x.remove()); });
     const g = document.getElementById('gadd'); if (g && T.area === 'nae') g.textContent = '+ 내신 단원';
+    if (T.area === 'nae') tb.querySelectorAll('[data-clickbtn="gadd"]').forEach(x => { x.firstChild.textContent = '📗 내신 단원'; });
     tb.querySelectorAll('.archsec').forEach(a => { const n = a.querySelectorAll('.bkgrp').length; if (!n) a.remove(); else { const s = a.querySelector('summary'); s.innerHTML = s.innerHTML.replace(/교재 \d+개/, `교재 ${n}개`); } });
     const grid = tb.querySelector('.stu-sec + .bkgrid');
     if (grid) grid.querySelectorAll('.bkgrid').forEach(g => { if (!g.children.length) g.remove(); });
