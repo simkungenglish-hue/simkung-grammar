@@ -19,13 +19,13 @@
 
   const st = document.createElement('style');
   st.textContent = '.areabar{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}.areabar button{font:inherit;font-weight:700;padding:8px 18px;border-radius:99px;border:1px solid #cbd5e1;background:#fff;color:#475569;cursor:pointer}.areabar button.on{background:#4f46e5;border-color:#4f46e5;color:#fff}'
-    + ['nae', 'voc'].map(k => ['ggset', 'ggempty', 'ggcard', 'ggbank'].map(i => `body[data-area="${k}"] #${i}`).join(',')).join(',') + '{display:none!important}';   // 영어구구단은 늦게 그려져서 모양으로 숨겨요
+    + ['nae', 'voc'].map(k => ['ggset', 'ggempty', 'ggcard', 'ggbank'].map(i => `body[data-eduarea="${k}"] #${i}`).join(',')).join(',') + '{display:none!important}';   // 영어구구단은 늦게 그려져서 모양으로 숨겨요
   document.head.appendChild(st);
 
   const _draw = drawTeacher;
   drawTeacher = function () {
     const set = TABSET[T.area];
-    document.body.dataset.area = T.area;
+    document.body.dataset.eduarea = T.area;
     if (set && !set.includes(T.tab) && T.tab !== 'students') T.tab = set[0];   // 학생 리포트는 어느 영역에서든 열려요
     _draw.apply(this, arguments);
     const sh = document.querySelector('.tshell'); if (!sh) return;
@@ -37,7 +37,7 @@
     sh.insertAdjacentHTML('beforebegin', `<div class="areabar noprint">${AREAS.map(([k, n]) => `<button type="button" data-area="${k}" class="${T.area === k ? 'on' : ''}">${n}</button>`).join('')}</div>`);
     const bd = sh.querySelector('[data-t="review"] .badge');
     if (set && bd) { const n = T.attempts.filter(a => a.status === 'needs_review' && inArea(a)).length; if (n) bd.textContent = n; else bd.remove(); }
-    document.querySelectorAll('[data-area]').forEach(b => b.onclick = () => { T.area = b.dataset.area; T.tab = T.area ? TABSET[T.area][0] : 'today'; T.stuSid = null; T.view = null; setHash(); drawTeacher(); });
+    document.querySelectorAll('.areabar [data-area]').forEach(b => b.onclick = () => { T.area = b.dataset.area; T.tab = T.area ? TABSET[T.area][0] : 'today'; T.stuSid = null; T.view = null; setHash(); drawTeacher(); });
   };
 
   /* 학생 카드의 진행 칩: 고른 영역 것만 */
