@@ -18,13 +18,15 @@
   const setHash = () => { try { history.replaceState(null, '', location.pathname + location.search + (T.area ? '#a-' + T.area : '')); } catch (e) { /* 주소 표시만 못 바꿔요 */ } };
 
   const st = document.createElement('style');
-  st.textContent = '.areabar{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}.areabar button{font:inherit;font-weight:700;padding:8px 18px;border-radius:99px;border:1px solid #cbd5e1;background:#fff;color:#475569;cursor:pointer}.areabar button.on{background:#4f46e5;border-color:#4f46e5;color:#fff}';
+  st.textContent = '.areabar{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}.areabar button{font:inherit;font-weight:700;padding:8px 18px;border-radius:99px;border:1px solid #cbd5e1;background:#fff;color:#475569;cursor:pointer}.areabar button.on{background:#4f46e5;border-color:#4f46e5;color:#fff}'
+    + ['nae', 'voc'].map(k => ['ggset', 'ggempty', 'ggcard', 'ggbank'].map(i => `body[data-area="${k}"] #${i}`).join(',')).join(',') + '{display:none!important}';   // 영어구구단은 늦게 그려져서 모양으로 숨겨요
   document.head.appendChild(st);
 
   const _draw = drawTeacher;
   drawTeacher = function () {
     const set = TABSET[T.area];
-    if (set && !set.includes(T.tab)) T.tab = set[0];
+    document.body.dataset.area = T.area;
+    if (set && !set.includes(T.tab) && !(T.tab === 'students' && T.view)) T.tab = set[0];   // 학생 리포트는 어느 영역에서든 열려요
     _draw.apply(this, arguments);
     const sh = document.querySelector('.tshell'); if (!sh) return;
     if (set) {
@@ -66,12 +68,13 @@
     const r = _stu.apply(this, arguments);
     const tb = document.getElementById('tb'); if (!T.area || !tb || !T.stuSid) return r;
     tb.querySelectorAll('.bkgrp').forEach(c => { if (areaOfCard(c) !== T.area) c.remove(); });
-    const btn = { vadd: ['voc'], ivset: ['voc'], gadd: ['gram', 'nae'], padd: PT.ok ? ['nae'] : [], ggset: ['gram'] };
+    const btn = { vadd: ['voc'], ivset: ['voc'], gadd: ['gram', 'nae'], padd: PT.ok ? ['nae'] : [] };
     Object.keys(btn).forEach(k => { if (btn[k].includes(T.area)) return; const b = document.getElementById(k); if (b) b.style.display = 'none'; tb.querySelectorAll(`[data-clickbtn="${k}"]`).forEach(x => x.remove()); });
     const g = document.getElementById('gadd'); if (g && T.area === 'nae') g.textContent = '+ 내신 단원';
     tb.querySelectorAll('.archsec').forEach(a => { const n = a.querySelectorAll('.bkgrp').length; if (!n) a.remove(); else { const s = a.querySelector('summary'); s.innerHTML = s.innerHTML.replace(/교재 \d+개/, `교재 ${n}개`); } });
     const grid = tb.querySelector('.stu-sec + .bkgrid');
-    if (grid && !grid.children.length) grid.innerHTML = `<p class="muted">배정한 ${AREAS.find(x => x[0] === T.area)[1]} 학습이 없어요. 위 단추로 배정해 주세요.</p>`;
+    if (grid) grid.querySelectorAll('.bkgrid').forEach(g => { if (!g.children.length) g.remove(); });
+    if (grid && !grid.querySelector(T.area === 'gram' ? '.bkgrp,.ph-empty' : '.bkgrp:not(#ggcard),.ph-empty:not(#ggempty)')) grid.insertAdjacentHTML('afterbegin', `<p class="muted">배정한 ${AREAS.find(x => x[0] === T.area)[1]} 학습이 없어요. 위 단추로 배정해 주세요.</p>`);
     return r;
   };
   const _ga = stuGAssign;
@@ -83,7 +86,7 @@
     const r = await _tq.apply(this, arguments);
     if (T.area && T.tab === 'questions') {
       document.querySelectorAll('#tb .qcard[data-book]').forEach(c => { if (kindArea(c.dataset.book) !== T.area) c.remove(); });
-      document.querySelectorAll('#tb .qroot').forEach(g => { if (!g.children.length) { const t = g.previousElementSibling; if (t && t.tagName === 'H3') t.remove(); g.remove(); } });
+      document.querySelectorAll('#tb .qroot').forEach(g => { if (T.area === 'nae' ? !g.querySelector('.qcard:not(#ggbank)') : !g.children.length) { const t = g.previousElementSibling; if (t && t.tagName === 'H3') t.remove(); g.remove(); } });
     }
     return r;
   };
