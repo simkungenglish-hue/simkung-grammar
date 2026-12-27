@@ -14,7 +14,7 @@
 
   const kindArea = b => bookKind(b) === 'naesin' ? 'nae' : 'gram';
   const areaOfAsg = a => kindArea(((T.uById[a.unit_id] || {}).school_book) || '교재 미정');
-  const inArea = t => { const a = T.asg.find(x => x.id === t.assignment_id); return !a || areaOfAsg(a) === T.area; };   // 어느 교재인지 모르는 답안은 숨기지 않아요
+  const inArea = t => { if (T.gwanHas && !T.gwanHas(t)) return false; if (!T.area) return true; const a = T.asg.find(x => x.id === t.assignment_id); return !a || areaOfAsg(a) === T.area; };   // 어느 교재인지 모르는 답안은 숨기지 않아요
   const setHash = () => { try { history.replaceState(null, '', location.pathname + location.search + (T.area ? '#a-' + T.area : '')); } catch (e) { /* 주소 표시만 못 바꿔요 */ } };
 
   const st = document.createElement('style');
@@ -36,7 +36,7 @@
     }
     sh.insertAdjacentHTML('beforebegin', `<div class="areabar noprint">${AREAS.map(([k, n]) => `<button type="button" data-area="${k}" class="${T.area === k ? 'on' : ''}">${n}</button>`).join('')}</div>`);
     const bd = sh.querySelector('[data-t="review"] .badge');
-    if (set && bd) { const n = T.attempts.filter(a => a.status === 'needs_review' && inArea(a)).length; if (n) bd.textContent = n; else bd.remove(); }
+    if ((set || T.gwan) && bd) { const n = T.attempts.filter(a => a.status === 'needs_review' && inArea(a)).length; if (n) bd.textContent = n; else bd.remove(); }
     document.querySelectorAll('.areabar [data-area]').forEach(b => b.onclick = () => { T.area = b.dataset.area; T.tab = T.area ? TABSET[T.area][0] : 'today'; T.stuSid = null; T.view = null; setHash(); drawTeacher(); });
   };
 
@@ -95,7 +95,7 @@
   /* 채점 대기 · 영상 강의도 고른 영역만 */
   const _tr = tabReview;
   tabReview = async function () {
-    if (!T.area) return _tr.apply(this, arguments);
+    if (!T.area && !T.gwan) return _tr.apply(this, arguments);
     if (!Object.keys(T.keys).length) await loadKeys();
     const all = T.attempts; T.attempts = all.filter(inArea);
     try { return _tr.apply(this, arguments); } finally { T.attempts = all; }
