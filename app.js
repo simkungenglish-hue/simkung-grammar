@@ -307,8 +307,8 @@ const NKIND = { dialog: ['💬', '대화문', '대화문 단어 · 대화문 학
 const kindOf = a => { const c = (a.units && a.units.code) || '', m = /-(dialog|reading)(-voca)?$/.exec(c) || /-(mock|hit)$/.exec(c); return m ? m[1] : 'grammar'; };
 const SLOT_ORD = ['dialog-voca', 'dialog', 'reading-voca', 'reading', 'grammar1', 'grammar2', 'grammar', 'mock', 'hit', 'exam'];
 const slotIdx = a => { const c = (a.units && a.units.code) || '', m = /-(dialog-voca|reading-voca|dialog|reading|grammar1|grammar2|grammar|mock|hit|exam)$/.exec(c); return m ? SLOT_ORD.indexOf(m[1]) : 99; };
-/* 내 학년 교과서 영상을 문법·본문 칸에 나눠 보여요 (단원 배정이 없어도 보여요) */
-const naeVids = k => ST.bootcamp ? [] : myLib().filter(v => NAESIN_RE.test(v.school_book) && (/^\d+과 본문/.test(v.title) ? 'reading' : /^\d+과 문법/.test(v.title) ? 'grammar' : '') === k);
+/* 내 학년 교과서 영상을 문법·본문 칸에 나눠 보여요 (단원 배정이 없어도, 부트캠프 학생에게도 보여요) */
+const naeVids = k => myLib(true).filter(v => NAESIN_RE.test(v.school_book) && (/^\d+과 본문/.test(v.title) ? 'reading' : /^\d+과 문법/.test(v.title) ? 'grammar' : '') === k);
 function naesinHub() {
   const nae = ST.asg.filter(isNaesin);
   const cell = k => { const n = nae.filter(a => kindOf(a) === k).length, m = naeVids(k).length, v = NKIND[k]; return `<button class="ncell ${n || m ? '' : 'off'}" ${n || m ? `data-nk="${k}"` : 'disabled'}><span class="ni">${v[0]}</span><b>${v[1]}</b><span class="tiny">${[n ? `${n}단원 · ${v[2]}` : '', m ? `🎬 영상 ${m}개` : ''].filter(Boolean).join(' · ') || '준비 중'}</span></button>`; };
@@ -380,8 +380,8 @@ function vidBox(unitId, back, compact) {
     ? `<div class="card soft" style="margin:8px 0 0"><div class="tiny"><b>🎬 영상 강의</b> — 스텔라쌤 영상으로 먼저 개념을 잡아요</div>${btns}</div>`
     : `<div class="card soft"><h3>🎬 영상 강의</h3><p class="muted">스텔라쌤 영상으로 개념을 먼저 잡고, 문제로 확인해요.</p>${btns}</div>`;
 }
-function myLib() {
-  if (ST.bootcamp) { const seenB = new Set(); return (ST.videos || []).filter(v => v.school_book === '부트캠프').sort((a, b) => String(a.title).localeCompare(String(b.title), 'ko', { numeric: true })).filter(v => { if (seenB.has(v.yt_id)) return false; seenB.add(v.yt_id); return true; }); }
+function myLib(nae) {
+  if (ST.bootcamp && !nae) { const seenB = new Set(); return (ST.videos || []).filter(v => v.school_book === '부트캠프').sort((a, b) => String(a.title).localeCompare(String(b.title), 'ko', { numeric: true })).filter(v => { if (seenB.has(v.yt_id)) return false; seenB.add(v.yt_id); return true; }); }
   const g = String((S.profile && S.profile.grade) || '').trim(); if (!g) return [];
   const seen = new Set();
   return (ST.videos || []).filter(v => v.school_book && v.school_book.trim().endsWith(g))

@@ -26,6 +26,11 @@ test('배정이 없어도 홈에 중등 내신 타일이 있고, 영상 있는 �
   run(ctx, 'naesinHub()'); const h = run(ctx, '__html');
   assert.deepStrictEqual([...h.matchAll(/data-nk="([^"]+)"/g)].map(m => m[1]), ['grammar', 'reading']);
 });
-test('부트캠프 학생과 영상 없는 학년에는 내신 타일이 없다', () => {
-  for (const c of [app('중1', true), app('고1')]) { run(c, 'studentHome()'); assert.ok(!run(c, '__html').includes('id="t-nh"')); }
+test('영상 없는 학년에는 내신 타일이 없다', () => {
+  const c = app('고1'); run(c, 'studentHome()'); assert.ok(!run(c, '__html').includes('id="t-nh"'));
+});
+test('부트캠프 학생도 내 학년 내신 영상을 본다 (영상 강의실은 부트캠프 영상만)', () => {
+  const c = app('중2', true); run(c, 'studentHome()'); assert.ok(run(c, '__html').includes('id="t-nh"'));
+  run(c, "naesinKind('reading')"); assert.deepStrictEqual(vids(run(c, '__html')), ['vd']);
+  assert.strictEqual(run(c, 'myLib().length'), 0);
 });
