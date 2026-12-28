@@ -79,6 +79,7 @@ function gwStu(fn) {
   const uBand = u => gwOfBook((u || {}).school_book), aBand = a => uBand(T.uById[a.unit_id]), vaBand = a => vBand(vtBook(a.book_id));
   const bandsOf = s => { const ar = stuArchSet(s.id), on = a => a.student_id === s.id;   // 학습 종료한 교재는 빼요
     return gwList(T.asg.filter(a => on(a) && !ar.has((T.uById[a.unit_id] || {}).school_book)).map(aBand).concat(VT.asg.filter(a => on(a) && !ar.has(stuArchKey.v(a.book_id))).map(vaBand), PT.asg.some(a => a.student_id === s.id) ? ['중등'] : []), s.grade); };
+  T.gwBands = bandsOf;   // 원장님 화면 정리(tmenu.js)에서 써요
   T.gwanHas = t => { if (!T.gwan) return true; const a = T.asg.find(x => x.id === t.assignment_id); return !a || aBand(a) === T.gwan; };   // 채점 대기에서 써요
   function view(fn, allStu) {
     const g = T.gwan; if (!g) return fn();
