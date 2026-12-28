@@ -27,7 +27,8 @@ const gwVocBand = a => vBand(vBook(a.book_id));
 function gwMine() {
   const v = typeof VS !== 'undefined' && VS.ok ? VS.asg.map(gwVocBand) : [];
   const p = typeof PS !== 'undefined' && Array.isArray(PS.asg) && PS.asg.length ? ['중등'] : [];
-  return gwList(ST.asg.map(gwStuAsgBand).concat(v, p), (S.profile || {}).grade);
+  const gr = String((S.profile || {}).grade || '').trim(), n = gr && (ST.videos || []).some(x => x.school_book && x.school_book.trim().endsWith(gr)) ? [gwOfGrade(gr)] : [];   // 내 학년 내신 영상이 있으면 그 관도 열어요
+  return gwList(ST.asg.map(gwStuAsgBand).concat(v, p, n), gr);
 }
 function gwCur() {
   if (ST.gw) return ST.gw;   // 그리는 중에는 정해 둔 관 그대로
@@ -64,6 +65,9 @@ function gwStu(fn) {
   };
   if (typeof vocabHome === 'function') { const _v = vocabHome; vocabHome = function () { return gwStu(() => _v.apply(this, arguments)); }; }
   if (typeof vReviewStart === 'function') { const _r = vReviewStart; vReviewStart = function () { return gwStu(() => _r.apply(this, arguments)); }; }
+  const _nh = naesinHub; naesinHub = function () { return gwStu(() => _nh.apply(this, arguments)); };
+  const _nk = naesinKind; naesinKind = function () { return gwStu(() => _nk.apply(this, arguments)); };
+  const _lv = libView; libView = function () { return gwStu(() => _lv.apply(this, arguments)); };
   const _w = wrongNote; wrongNote = function () { return gwStu(() => _w.apply(this, arguments)); };
 })();
 

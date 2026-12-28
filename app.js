@@ -290,7 +290,7 @@ function bindHome() {
 }
 function studentHome() {
   const nae = ST.asg.filter(isNaesin), gen = ST.asg.filter(a => !isNaesin(a));
-  const hub = nae.length ? `<div class="card soft"><div class="row between"><div><h2 style="margin:0">📘 중등 내신</h2><div class="muted">교과서로 시험 준비를 해요.</div></div><button class="btn" id="nh">열기</button></div></div>` : '';
+  const hub = nae.length ? `<div class="card soft"><div class="row between"><div><h2 style="margin:0">📘 ${naeName()}</h2><div class="muted">교과서로 시험 준비를 해요.</div></div><button class="btn" id="nh">열기</button></div></div>` : '';
   const vcard = typeof vocabHomeCard === 'function' ? vocabHomeCard() : '';
   const pcard = typeof passageHomeCard === 'function' ? passageHomeCard() : '';
   shell(`<h1>오늘의 공부</h1>${vcard}${pcard}${hub}${libCard()}${genGrouped(gen) || (nae.length ? '' : '<div class="card">아직 배정된 단원이 없어요. 원장님께 물어보세요.</div>')}
@@ -301,7 +301,8 @@ function studentHome() {
   if (typeof bindVocabHome === 'function') bindVocabHome();
   if (typeof bindPassageHome === 'function') bindPassageHome();
 }
-/* ---------- 중등 내신 5칸 ---------- */
+/* ---------- 내신 5칸 (중등관·고등관) ---------- */
+const naeName = () => (typeof gwCur === 'function' ? gwCur() : '중등') + ' 내신';
 const NKIND = { dialog: ['💬', '대화문', '대화문 단어 · 대화문 학습'], grammar: ['✏️', '문법', '문법 ① · ② 개념 수업'], reading: ['📖', '본문', '본문 단어 · 본문 학습'], mock: ['🎯', '동형모고', '난이도 있는 실전'], hit: ['🔥', '적중모고', '예상문제 풀기'] };
 const kindOf = a => { const c = (a.units && a.units.code) || '', m = /-(dialog|reading)(-voca)?$/.exec(c) || /-(mock|hit)$/.exec(c); return m ? m[1] : 'grammar'; };
 const SLOT_ORD = ['dialog-voca', 'dialog', 'reading-voca', 'reading', 'grammar1', 'grammar2', 'grammar', 'mock', 'hit', 'exam'];
@@ -311,7 +312,7 @@ const naeVids = k => ST.bootcamp ? [] : myLib().filter(v => NAESIN_RE.test(v.sch
 function naesinHub() {
   const nae = ST.asg.filter(isNaesin);
   const cell = k => { const n = nae.filter(a => kindOf(a) === k).length, m = naeVids(k).length, v = NKIND[k]; return `<button class="ncell ${n || m ? '' : 'off'}" ${n || m ? `data-nk="${k}"` : 'disabled'}><span class="ni">${v[0]}</span><b>${v[1]}</b><span class="tiny">${[n ? `${n}단원 · ${v[2]}` : '', m ? `🎬 영상 ${m}개` : ''].filter(Boolean).join(' · ') || '준비 중'}</span></button>`; };
-  shell(`<p><a href="#" id="back">← 처음으로</a></p><h1>📘 중등 내신</h1>
+  shell(`<p><a href="#" id="back">← 처음으로</a></p><h1>📘 ${naeName()}</h1>
     <div class="ngrid">${['dialog', 'grammar', 'reading', 'mock', 'hit'].map(cell).join('')}</div>
     <p class="tiny" style="margin-top:12px">준비가 끝나는 칸부터 차례로 열려요.</p>`);
   $('#back').onclick = e => { e.preventDefault(); studentHome(); };
