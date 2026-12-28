@@ -1,0 +1,38 @@
+/* 내신대비 단원 학습: 자료(보기·정답·문제 수)와 난이도 규칙을 점검해요 */
+'use strict';
+const test = require('node:test'), assert = require('node:assert'), vm = require('vm'), fs = require('fs'), path = require('path');
+const { loadApp } = require('./load-app');
+const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+const files = [...html.matchAll(/<script src="([\w-]+\.js)\?v=/g)].map(m => m[1]).filter(f => f !== 'install.js');
+const ctx = loadApp(files), run = c => vm.runInContext(c, ctx);
+run(`var __K = l => { const shuf = a => a.slice(), f = () => {}, mc = (q, a, w, n, k) => ({ k: 'mc', q, a, c: [a, ...w], n, sub: k }), ty = (q, a, n, k, h) => ({ k: 'ty', q, a: [].concat(a), h });
+  return NS_PACKS.map(p => [p, p.make({ lv: () => l, shuf, mc, ty, ox: (q, a, n) => ({ k: 'mc', q, a, c: ['○', '✕'], n }), or: (q, a, t) => ({ k: 'or', q, a, t }), first: w => w, wr: (ko, en) => ty(ko, en), vList: f, memo: f, pairs: f, quiz: f, talk: f, read: f, blank: f, gram: f, pick: f, fix: f })]); };`);
+const steps = l => run(`__K('${l}').map(([p, K]) => K.LV['${l}'].st.flatMap(s => s.s.map(x => ({ d: x[1], n: s.t + '/' + x[0], q: (x[3].toString().match(/quiz\\('(\\w+)'/) || [])[1] })).map(x => ({ ...x, list: x.q ? K.Qs[x.q]() : [] }))))`).flat();
+test('모든 난이도: 정답은 보기 안에 하나만 있고, 적힌 문제 수와 실제 문제 수가 같다', () => {
+  for (const l of ['lo', 'mid', 'hi']) for (const s of steps(l)) {
+    const m = s.d.match(/(\d+)문제/); if (m && s.q) assert.strictEqual(s.list.length, +m[1], l + ' ' + s.n);
+    for (const q of s.list) {
+      if (q.k === 'mc') { assert.strictEqual(new Set(q.c).size, q.c.length, q.q); assert.strictEqual(q.c.filter(c => c === q.a).length, 1, q.q); }
+      else if (q.k === 'ty') assert.ok(q.a.length && q.a.every(Boolean), q.q);
+      else assert.ok(q.t.length > 1, q.q);
+    }
+  }
+});
+test('하: 영어를 쓰는 문제가 하나도 없다', () => {
+  const L = steps('lo'); assert.ok(L.length > 10);
+  assert.ok(L.every(s => s.list.every(q => q.k !== 'ty')));
+  assert.ok(!run(`__K('lo').some(([, K]) => K.LV.lo.st.some(s => s.s.some(x => /blank\\(|fix\\(/.test(x[3].toString()))))`));
+});
+test('원장님 화면의 단계 이름은 학생 화면 단계와 같고 겹치지 않는다', () => {
+  for (const l of ['lo', 'mid', 'hi']) {
+    const a = [...run(`nsSteps(NS_PACKS[0], '${l}')`)]; assert.deepStrictEqual(a, [...steps(l).map(s => s.n)]); assert.strictEqual(new Set(a).size, a.length);
+    assert.ok(a.every(k => k.length <= 60));
+  }
+});
+test('읽어 주는 단어·대화·본문마다 음원 파일이 있다', () => {
+  const dir = path.join(__dirname, '..');
+  for (const l of ['lo', 'mid', 'hi']) {
+    const L = JSON.parse(run(`JSON.stringify(__K('${l}').map(([, K]) => ({ a: K.AUDIO, b: K.audioBase, t: [...K.groups().flatMap(g => g.w.map(w => w.en)), ...K.D.flatMap(d => d.l.map(x => x[1])), ...K.S.map(s => s[0])] })))`));
+    for (const p of L) for (const t of p.t) { assert.ok(p.a[t], '음원 없음: ' + t); assert.ok(fs.statSync(path.join(dir, p.b, p.a[t] + '.mp3')).size > 3000, t); }
+  }
+});
