@@ -102,7 +102,7 @@ function studentDetail(sid) {
     <p class="tiny">정답률은 채점이 끝난 문제가 ${MIN_OVERALL}개 이상일 때만 보여요. 새 회차는 과제 배정 탭의 “다시 학습시키기”로 시작해요.</p></div>
     <div class="card"><h3>학습 시간</h3>${tAll.n ? `<p>전체 <b>${fmtDur(tAll.sec)}</b> <span class="tiny">(시간이 측정된 풀이 ${tAll.n}건 기준${tAll.n < tAll.total ? ', 측정 전 기록 ' + (tAll.total - tAll.n) + '건 제외' : ''})</span></p>
     <div class="tablewrap"><table><thead><tr><th>날짜</th><th>단원</th><th>회차</th><th>제출</th><th>제출 시각(처음~마지막)</th><th>학습 시간</th></tr></thead><tbody>${dayRows}</tbody></table></div><p class="tiny">날짜별로 하루 합계와 단원·회차별 내역을 보여요. 최근 30일까지 표시해요. 3분 이상 조작이 없거나 다른 화면을 본 시간은 빼고, 문제당 최대 30분까지만 세요.</p>` : '<p class="muted">아직 측정된 학습 시간이 없어요. 학생이 이 기능이 적용된 뒤 문제를 풀면 기록돼요.</p>'}</div>
-    <div class="card"><h3>이름·학년 수정</h3><div class="row"><input type="text" id="pn" value="${esc(s.name)}" style="max-width:220px"><input type="text" id="pg" value="${esc(s.grade)}" style="max-width:120px" placeholder="학년"><button class="btn small" id="ps">저장</button></div></div>
+    <div class="card"><h3>이름·학년·교과서 수정</h3><div class="row"><input type="text" id="pn" value="${esc(s.name)}" style="max-width:220px"><input type="text" id="pg" value="${esc(s.grade)}" style="max-width:120px" placeholder="학년"><select id="pbk" style="max-width:200px"><option value="">교과서 안 정함 (학년 전체)</option>${[...new Set([...NAE_BOOKS, s.naesin_book].filter(Boolean))].map(b => `<option ${b === s.naesin_book ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select><button class="btn small" id="ps">저장</button></div><p class="tiny">교과서를 정하면 내신 본문·대화문·문법 영상이 그 교과서 것만 보여요.</p></div>
     <div class="card"><h3>메모 (원장님만 볼 수 있어요)</h3><textarea id="nb" placeholder="상담 내용, 특이사항 등"></textarea>
     <div class="row" style="margin:8px 0"><button class="btn small" id="ns">메모 저장</button></div>
     ${notes.map(n => `<div class="tiny" style="border-top:1px solid var(--line);padding:6px 0">${fmtDT(n.created_at)} · ${esc(n.body)}</div>`).join('')}</div>
@@ -114,7 +114,7 @@ function studentDetail(sid) {
   $('#csv').onclick = () => exportCsv(T.attempts.filter(a => a.student_id === sid), `풀이기록_${s.name}.csv`);
   $('#ps').onclick = async () => {
     const name = $('#pn').value.trim(); if (!name) return toast('이름을 입력해 주세요');
-    const { error } = await S.sb.from('profiles').update({ name, grade: $('#pg').value.trim() }).eq('id', sid);
+    const { error } = await S.sb.from('profiles').update({ name, grade: $('#pg').value.trim(), naesin_book: $('#pbk').value || null }).eq('id', sid);
     if (error) return toast(errText(error));
     toast('저장했어요'); await loadTeacher(); studentDetail(sid);
   };
@@ -127,6 +127,8 @@ function studentDetail(sid) {
   document.querySelectorAll('[data-g]').forEach(b => b.onclick = async () => { if (!Object.keys(T.keys).length) await loadKeys(); gradeModal(b.dataset.g); });
 }
 
+/* 학교 교과서: 정해 두면 학생에게 그 교과서의 내신 영상(본문·대화문·문법)만 보여요 */
+const NAE_BOOKS = ['동아(윤정미)', '미래엔(문영인)', '능률(오선영)', '천재(조수경)'];
 /* ---------- 성장 리포트 (저장된 기록으로만 계산 → 그림·표로 보여 주고, 인쇄/PDF/공유 링크로 내보내요) ---------- */
 function buildSnap(sid, days = 0, rnd = 0) {
   const s = T.sById[sid];

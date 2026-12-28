@@ -34,3 +34,14 @@ test('부트캠프 학생도 내 학년 내신 영상을 본다 (영상 강의�
   run(c, "naesinKind('reading')"); assert.deepStrictEqual(vids(run(c, '__html')), ['vd']);
   assert.strictEqual(run(c, 'myLib().length'), 0);
 });
+test('교과서가 정해진 학생은 본문·대화문·문법·영상 강의실 모두 자기 교과서만 본다', () => {
+  const more = [['m1', '미래엔(문영인) 중2', '1과 본문 Looking for Advice'], ['m2', '미래엔(문영인) 중2', '1과 대화문 A'], ['g2', '동아(윤정미) 중2', '1과 문법① to부정사'], ['g3', '동아(윤정미) 중2', '1과 대화문 B'], ['c2', '천일문 그래머 중2', 'Ch.1 시제']]
+    .map(([yt_id, school_book, title], i) => ({ id: 'v' + yt_id, unit_id: null, yt_id, title, school_book, lesson: 1, no: i, ord: 1 }));
+  const see = (book, boot) => { const c = app('중2', boot); c.__m = more; run(c, `ST.videos = __v.concat(__m); S.profile.naesin_book = ${JSON.stringify(book)};`);
+    return ['reading', 'dialog', 'grammar'].map(k => { run(c, `naesinKind('${k}')`); return vids(run(c, '__html')); }).concat([JSON.parse(run(c, 'JSON.stringify(myLib().map(v => v.id))'))]); };
+  assert.deepStrictEqual(see('미래엔(문영인)'), [['vm1'], ['vm2'], [], ['vm1', 'vm2', 'vc2']]);
+  assert.deepStrictEqual(see('미래엔(문영인)', true).slice(0, 3), [['vm1'], ['vm2'], []]);
+  assert.deepStrictEqual(see('동아(윤정미)').slice(0, 3), [['vd'], ['vg3'], ['vg2']]);
+  assert.deepStrictEqual(see('천재(조수경)'), [[], [], [], ['vc2']]);
+  assert.deepStrictEqual(see(null)[0].sort(), ['vd', 'vm1'], '교과서를 정하지 않으면 예전처럼 학년 전체');
+});
