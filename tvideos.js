@@ -12,6 +12,12 @@ const TV = { book: null, vids: [], lec: {}, prog: [] };
 const tvLen = s => { s = Math.round(s || 0); return s ? Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') : ''; };
 const tvYtId = s => { s = String(s || '').trim(); const m = s.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([\w-]{11})/); return m ? m[1] : (/^[\w-]{11}$/.test(s) ? s : ''); };
 const tvGradeIdx = b => { const m = String(b || '').match(/(초|중|고)\s?(\d)/); return m ? ({ 초: 0, 중: 10, 고: 20 }[m[1]] + Number(m[2])) : 99; };
+// 교재 단추를 학년별 줄로 나눠요. 학년이 없는 교재(부트캠프)는 「공통」, 줄 이름에 학년이 있으니 단추에서는 뺍니다
+const tvGrade = b => { const m = String(b || '').match(/(초|중|고)\s?(\d)/); return m ? m[1] + m[2] : '공통'; };
+function tvBookRows(books, vidCount) {
+  return [...new Set(books.map(tvGrade))].map(g => `<div class="tvg"><b class="tvg-n tvg-${g}">${g}</b><div class="tvg-b">${books.filter(b => tvGrade(b) === g).map(b =>
+    `<button class="btn small ${b === TV.book ? '' : 'ghost'}" data-tvb="${esc(b)}">${esc(b.replace(/\s*(초|중|고)\s?\d$/, ''))}${vidCount(b) ? ` · 🎬${vidCount(b)}` : ''}</button>`).join('')}</div></div>`).join('');
+}
 
 async function tvLoad() {
   const [v, l, p] = await Promise.all([
@@ -67,7 +73,11 @@ async function tabVideos() {
     const st = document.createElement('style'); st.id = 'tv-bc2-css';
     st.textContent = '.bcv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}'
       + '.bcv-card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden;display:flex;flex-direction:column}'
-      + '.bcv-hd{display:flex;align-items:center;gap:6px;padding:7px 9px 6px;min-height:36px}.bcv-hd b{font-size:.82rem;line-height:1.3}.bcv-hd .badge{font-size:.72rem;padding:2px 7px}'
+      + '.bcv-hd{display:flex;align-items:center;gap:6px;padding:7px 9px 6px;min-height:36px}.bcv-hd b{font-size:.82rem;line-height:1.3}.bcv-hd .badge{font-size:.72rem;padding:2px 7px;white-space:nowrap;flex:none}'
+      // 관·영역을 고르면 다른 교재 단추가 빠지므로, 단추가 하나도 없는 학년 줄은 숨겨요
+      + '.tvgs{margin:12px 0 16px;background:#fff;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden}.tvg{display:flex;align-items:flex-start;gap:12px;padding:10px 12px;border-top:1px solid #eef2f7}.tvg:first-child{border-top:0}.tvg:not(:has([data-tvb])){display:none}'
+      + '.tvg-n{flex:none;width:52px;text-align:center;border-radius:10px;padding:7px 0;color:#fff;background:#475569}.tvg-b{display:flex;flex-wrap:wrap;gap:8px}'
+      + '.tvg-중1{background:#c8452f}.tvg-중2{background:#6d3fc4}.tvg-중3{background:#1d5fc2}.tvg-고1{background:#0f6b4f}'
       + '.bcv-ft{display:flex;flex-direction:column;gap:5px;padding:7px 9px 9px}.bcv-ft .row{gap:5px;flex-wrap:wrap}.bcv-ft .btn.small{padding:4px 9px;font-size:.78rem}.bcv-ft .badge{font-size:.72rem}'
       + '.bcv-card .vthumb .vplay{width:30px;height:30px;font-size:12px}.bcv-card .vthumb .vlen{font-size:10px;padding:1px 5px}.bcv-card .vthumb .vfb{font-size:12px;padding:6px}'
       + '.bcv-empty{border-style:dashed;justify-content:center}.bcv-empty .bcv-ft{align-items:flex-start}'
@@ -134,7 +144,7 @@ async function tabVideos() {
   }
   tb.innerHTML = `<div class="tv-compact"><section class="hero"><div><small>교재·단원별 유튜브 강의</small><h1>영상 강의</h1></div></section>
     <div class="card soft"><p class="muted" style="margin:0">여기서 넣은 영상은 학생 화면의 해당 단원에 <b>🎬 영상 강의</b> 버튼으로 나와요. 학생에게는 그 단원이 <b>배정</b>되어 있어야 보여요. 지금 연결된 영상은 모두 <b>${total}개</b>예요.</p></div>
-    <div class="row" style="gap:8px;flex-wrap:wrap;margin:12px 0">${books.map(b => `<button class="btn small ${b === TV.book ? '' : 'ghost'}" data-tvb="${esc(b)}">${esc(b)}${vidCount(b) ? ` · 🎬${vidCount(b)}` : ''}</button>`).join('')}</div>
+    <div class="tvgs">${tvBookRows(books, vidCount)}</div>
     ${tvLibBar()}${rows || ''}</div>`;
   tb.querySelectorAll('[data-tvb]').forEach(b => b.onclick = () => { TV.book = b.dataset.tvb; tabVideos(); });
   tb.querySelectorAll('[data-tvp]').forEach(b => b.onclick = () => tvPreview(b.dataset.tvp, b.dataset.at != null ? +b.dataset.at : null));
