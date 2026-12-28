@@ -24,10 +24,10 @@ function gwSwap(list, fn) {
 /* ---------- 학생 화면 ---------- */
 const gwStuAsgBand = a => gwOfBook((a.units || {}).school_book);
 const gwVocBand = a => vBand(vBook(a.book_id));
-function gwMine() {
+function gwMine(asgOnly) {
   const v = typeof VS !== 'undefined' && VS.ok ? VS.asg.map(gwVocBand) : [];
   const p = typeof PS !== 'undefined' && Array.isArray(PS.asg) && PS.asg.length ? ['중등'] : [];
-  const gr = String((S.profile || {}).grade || '').trim(), n = gr && (ST.videos || []).some(x => x.school_book && x.school_book.trim().endsWith(gr)) ? [gwOfGrade(gr)] : [];   // 내 학년 내신 영상이 있으면 그 관도 열어요
+  const gr = String((S.profile || {}).grade || '').trim(), n = !asgOnly && gr && (ST.videos || []).some(x => x.school_book && x.school_book.trim().endsWith(gr)) ? [gwOfGrade(gr)] : [];   // 내 학년 내신 영상이 있으면 그 관도 열어요
   return gwList(ST.asg.map(gwStuAsgBand).concat(v, p, n), gr);
 }
 function gwCur() {
@@ -35,8 +35,8 @@ function gwCur() {
   const l = gwMine(); let k = null;
   try { k = localStorage.getItem('gw_' + S.user.id); } catch (e) { /* 저장이 막힌 기기는 학년으로 정해요 */ }
   if (l.includes(k)) return k;
-  const g = gwOfGrade((S.profile || {}).grade);
-  return l.includes(g) ? g : l[l.length - 1];
+  const g = gwOfGrade((S.profile || {}).grade), a = gwMine(true);   // 처음에는 배정된 공부가 있는 관부터 (영상만 있는 관은 나중에)
+  return a.includes(g) ? g : a[a.length - 1];
 }
 function gwStu(fn) {
   const g = gwCur(), asg = ST.asg.filter(a => gwStuAsgBand(a) === g), sw = [[ST, 'gw', g], [ST, 'asg', asg], [ST, 'bootcamp', !!ST.bootcamp && g === '중등']];

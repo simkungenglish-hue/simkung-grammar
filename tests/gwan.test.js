@@ -26,13 +26,15 @@ const seen = go => [...go('__html').matchAll(/data-vid="([^"]+)"/g)].map(m => m[
 test('고1은 고등관 내신 본문 칸에서 과·편 순서로 영상을 본다 (부트캠프 배정이 있어도)', () => {
   for (const books of [[], ['부트캠프']]) {
     const go = homeOf('고1', books);
-    assert.strictEqual(go('gwCur()'), '고등');
+    assert.strictEqual(go('gwCur()'), books.length ? '중등' : '고등');   // 처음에는 배정된 공부가 있는 관이 열려요
+    go("localStorage.getItem = () => '고등'"); assert.strictEqual(go('gwCur()'), '고등');
     go('naesinHub()'); assert.ok(go('__html').includes('📘 고등 내신')); assert.ok(go('__html').includes('data-nk="reading"'));
     go("naesinKind('reading')"); assert.deepStrictEqual(seen(go), ['va', 'vb', 'vc']);
     go('libView()'); assert.deepStrictEqual(seen(go), ['va', 'vb', 'vc']);
     assert.strictEqual(go('!!ST.bootcamp'), books.length > 0);
   }
   assert.deepStrictEqual([...homeOf('고1', ['부트캠프'])('gwMine()')], ['중등', '고등']);
+  assert.strictEqual(homeOf('고1', ['부트캠프', '능률(오선영) 고1'])('gwCur()'), '고등');
 });
 test('중3 화면은 그대로다: 중등 내신, 부트캠프 학생에게는 내신 영상 없음', () => {
   const a = homeOf('중3', []); a('naesinHub()'); assert.ok(a('__html').includes('📘 중등 내신')); a("naesinKind('reading')"); assert.deepStrictEqual(seen(a), ['vd']);
