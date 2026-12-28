@@ -1,6 +1,7 @@
 /* 심쿵에듀 - 초등관 / 중등관 / 고등관.
    배정한 교재가 어느 관 것인지로 정해요. 로그인·배정·기록은 바꾸지 않고 화면에서 골라 보여 주기만 해요.
-   영어구구단·불규칙동사는 세 관에 모두 보여요. 새 문법 교재는 이름에 '고1'·'고등' / '초5'·'초등'이 있으면 그 관, 없으면 중등관이에요. */
+   영어구구단·불규칙동사는 세 관에 모두 보여요. 새 문법 교재는 이름에 '고1'·'고등' / '초5'·'초등'이 있으면 그 관, 없으면 중등관이에요.
+   고등학생은 부트캠프처럼 중학 과정 교재를 배정받아도 모두 고등관에 함께 보여요. */
 'use strict';
 const GW = ['초등', '중등', '고등'];
 const GW_ICON = { 초등: '🌱', 중등: '📘', 고등: '🎓' };
@@ -22,11 +23,12 @@ function gwSwap(list, fn) {
 })();
 
 /* ---------- 학생 화면 ---------- */
-const gwStuAsgBand = a => gwOfBook((a.units || {}).school_book);
-const gwVocBand = a => vBand(vBook(a.book_id));
+const gwHi = () => gwOfGrade((S.profile || {}).grade) === '고등';
+const gwStuAsgBand = a => gwHi() ? '고등' : gwOfBook((a.units || {}).school_book);
+const gwVocBand = a => gwHi() ? '고등' : vBand(vBook(a.book_id));
 function gwMine(asgOnly) {
   const v = typeof VS !== 'undefined' && VS.ok ? VS.asg.map(gwVocBand) : [];
-  const p = typeof PS !== 'undefined' && Array.isArray(PS.asg) && PS.asg.length ? ['중등'] : [];
+  const p = typeof PS !== 'undefined' && Array.isArray(PS.asg) && PS.asg.length ? [gwHi() ? '고등' : '중등'] : [];
   const gr = String((S.profile || {}).grade || '').trim(), n = !asgOnly && gr && (ST.videos || []).some(x => x.school_book && x.school_book.trim().endsWith(gr)) ? [gwOfGrade(gr)] : [];   // 내 학년 내신 영상이 있으면 그 관도 열어요
   return gwList(ST.asg.map(gwStuAsgBand).concat(v, p, n), gr);
 }
@@ -39,17 +41,17 @@ function gwCur() {
   return a.includes(g) ? g : a[a.length - 1];
 }
 function gwStu(fn) {
-  const g = gwCur(), asg = ST.asg.filter(a => gwStuAsgBand(a) === g), sw = [[ST, 'gw', g], [ST, 'asg', asg], [ST, 'bootcamp', !!ST.bootcamp && g === '중등']];
+  const g = gwCur(), asg = ST.asg.filter(a => gwStuAsgBand(a) === g), sw = [[ST, 'gw', g], [ST, 'asg', asg], [ST, 'bootcamp', !!ST.bootcamp && g === (gwHi() ? '고등' : '중등')]];
   if (typeof VS !== 'undefined' && VS.ok) {
-    const bk = new Set(VS.books.filter(b => vBand(b) === g).map(b => b.id)), us = new Set(VS.units.filter(u => bk.has(u.book_id)).map(u => u.id));
+    const bk = new Set(VS.books.filter(b => gwHi() || vBand(b) === g).map(b => b.id)), us = new Set(VS.units.filter(u => bk.has(u.book_id)).map(u => u.id));
     sw.push([VS, 'asg', VS.asg.filter(a => gwVocBand(a) === g)], [VS, 'items', VS.items.filter(i => us.has(i.unit_id))]);
   }
-  if (typeof PS !== 'undefined' && g !== '중등') sw.push([PS, 'asg', []]);
+  if (typeof PS !== 'undefined' && g !== '중등' && !gwHi()) sw.push([PS, 'asg', []]);
   return gwSwap(sw, fn);
 }
 (function () {
   const _lib = myLib;
-  myLib = function () { const g = gwCur(); return _lib.apply(this, arguments).filter(v => gwOfBook(v.school_book) === g); };
+  myLib = function () { const g = gwCur(); return _lib.apply(this, arguments).filter(v => gwHi() || gwOfBook(v.school_book) === g); };
   const _home = studentHome;
   studentHome = function () {
     const g = gwCur(), l = gwMine(), args = arguments;
@@ -76,15 +78,17 @@ function gwStu(fn) {
   const KEY = 'gwTeacher';
   T.gwan = '';
   try { const k = localStorage.getItem(KEY); if (GW.includes(k) && !/^#a-voc~/.test(location.hash || '')) T.gwan = k; } catch (e) { /* 전체로 열어요 */ }
-  const uBand = u => gwOfBook((u || {}).school_book), aBand = a => uBand(T.uById[a.unit_id]), vaBand = a => vBand(vtBook(a.book_id));
+  const uBand = u => gwOfBook((u || {}).school_book), hi = sid => gwOfGrade((T.sById[sid] || {}).grade) === '고등';   // 고등학생의 배정은 어느 교재든 고등관
+  const aBand = a => hi(a.student_id) ? '고등' : uBand(T.uById[a.unit_id]), vaBand = a => hi(a.student_id) ? '고등' : vBand(vtBook(a.book_id)), paBand = a => hi(a.student_id) ? '고등' : '중등';
   const bandsOf = s => { const ar = stuArchSet(s.id), on = a => a.student_id === s.id;   // 학습 종료한 교재는 빼요
-    return gwList(T.asg.filter(a => on(a) && !ar.has((T.uById[a.unit_id] || {}).school_book)).map(aBand).concat(VT.asg.filter(a => on(a) && !ar.has(stuArchKey.v(a.book_id))).map(vaBand), PT.asg.some(a => a.student_id === s.id) ? ['중등'] : []), s.grade); };
+    return gwList(T.asg.filter(a => on(a) && !ar.has((T.uById[a.unit_id] || {}).school_book)).map(aBand).concat(VT.asg.filter(a => on(a) && !ar.has(stuArchKey.v(a.book_id))).map(vaBand), PT.asg.filter(on).map(paBand)), s.grade); };
   T.gwBands = bandsOf;   // 원장님 화면 정리(tmenu.js)에서 써요
   T.gwanHas = t => { if (!T.gwan) return true; const a = T.asg.find(x => x.id === t.assignment_id); return !a || aBand(a) === T.gwan; };   // 채점 대기에서 써요
-  function view(fn, allStu) {
+  function view(fn, allStu, sid) {
     const g = T.gwan; if (!g) return fn();
-    const sw = [[T, 'asg', T.asg.filter(a => aBand(a) === g)], [T, 'units', T.units.filter(u => uBand(u) === g)], [T, 'covers', Object.fromEntries(Object.entries(T.covers || {}).filter(([b]) => gwOfBook(b) === g))],
-      [VT, 'books', VT.books.filter(b => vBand(b) === g)], [VT, 'asg', VT.asg.filter(a => vaBand(a) === g)], [VT, 'band', g], [PT, 'asg', g === '중등' ? PT.asg : []]];
+    const all = g === '고등' && hi(sid), ub = new Set(g === '고등' ? T.asg.filter(a => hi(a.student_id)).map(a => (T.uById[a.unit_id] || {}).school_book) : []), vb = new Set(g === '고등' ? VT.asg.filter(a => hi(a.student_id)).map(a => a.book_id) : []);   // 고등학생이 쓰는 중학 과정 교재도 고등관에 넣어요
+    const sw = [[T, 'asg', T.asg.filter(a => aBand(a) === g)], [T, 'units', T.units.filter(u => all || uBand(u) === g || ub.has(u.school_book))], [T, 'covers', Object.fromEntries(Object.entries(T.covers || {}).filter(([b]) => all || gwOfBook(b) === g || ub.has(b)))],
+      [VT, 'books', VT.books.filter(b => all || vBand(b) === g || vb.has(b.id))], [VT, 'asg', VT.asg.filter(a => vaBand(a) === g)], [VT, 'band', all ? VT.band : g], [PT, 'asg', PT.asg.filter(a => paBand(a) === g)]];
     if (!allStu) sw.push([T, 'students', T.students.filter(s => bandsOf(s).includes(g))]);
     return gwSwap(sw, fn);
   }
@@ -112,16 +116,16 @@ function gwStu(fn) {
     return r;
   };
   const _stu = stuView;
-  stuView = function () {
-    const r = view(() => _stu.apply(this, arguments));
+  stuView = function (sid) {
+    const r = view(() => _stu.apply(this, arguments), false, sid);
     if ((T.gwan === '초등' || T.gwan === '고등') && T.stuSid) document.querySelectorAll('#padd,[data-clickbtn="padd"]').forEach(x => { x.style.display = 'none'; });   // 내신 본문은 중등관에만 있어요
     return r;
   };
-  const _rows = progressRows; progressRows = function () { return view(() => _rows.apply(this, arguments), true); };
+  const _rows = progressRows; progressRows = function (sid) { return view(() => _rows.apply(this, arguments), true, sid); };
   const _stus = tabStudents; tabStudents = function () { return T.view ? _stus.apply(this, arguments) : view(() => _stus.apply(this, arguments)); };   // 리포트는 배운 것을 모두 담아요
   const none = what => toast(`${T.gwan}관에는 아직 ${what}가 없어요. 위에서 다른 관을 눌러 주세요.`, 4000);
-  const _ga = stuGAssign; stuGAssign = function () { return view(() => T.units.length ? _ga.apply(this, arguments) : none('문법 교재'), true); };
-  const _va = stuVAssign; stuVAssign = function () { return view(() => !T.gwan || VT.books.some(b => b.status === 'published') ? _va.apply(this, arguments) : none('단어장 교재'), true); };
+  const _ga = stuGAssign; stuGAssign = function (sid) { return view(() => T.units.length ? _ga.apply(this, arguments) : none('문법 교재'), true, sid); };
+  const _va = stuVAssign; stuVAssign = function (sid) { return view(() => !T.gwan || VT.books.some(b => b.status === 'published') ? _va.apply(this, arguments) : none('단어장 교재'), true, sid); };
   const _asg = tabAssign; tabAssign = function () { return view(() => _asg.apply(this, arguments), true); };
   const _q = tabQuestions;
   tabQuestions = async function () {
