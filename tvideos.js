@@ -19,6 +19,20 @@ function tvBookRows(books, vidCount) {
     `<button class="btn small ${b === TV.book ? '' : 'ghost'}" data-tvb="${esc(b)}">${esc(b.replace(/\s*(초|중|고)\s?\d$/, ''))}${vidCount(b) ? ` · 🎬${vidCount(b)}` : ''}</button>`).join('')}</div></div>`).join('');
 }
 
+// 영상을 과(천일문은 Ch., 부트캠프는 단계)별로 묶고, 고른 과만 보여요. 「전체」는 과별로 나눈 채 모두 보여요
+const tvTag = (book, l) => l === 99 ? '외부지문' : (l ? (/천일문/.test(book) ? 'Ch.' + l : l + '과') : '기타');
+function tvByLesson(items) {
+  const ks = [...new Set(items.map(x => x.k))], of = k => items.filter(x => x.k === k);
+  if (TV.les !== '전체' && !ks.includes(TV.les)) TV.les = ks[0];
+  return `<div class="tvl">${[...ks, '전체'].map(k => `<button class="btn small ${k === TV.les ? '' : 'ghost'}" data-tvls="${esc(k)}">${esc(k)}</button>`).join('')}</div>
+    ${ks.map(k => `<section class="tvl-s" data-tvsec="${esc(k)}" ${TV.les === '전체' || TV.les === k ? '' : 'hidden'}><h3>${esc(k)} <span class="tiny">영상 ${of(k).filter(x => x.vid).length}개</span></h3><div class="bcv-grid">${of(k).map(x => x.html).join('')}</div></section>`).join('')}`;
+}
+function tvPickLesson(k) {
+  TV.les = k;
+  document.querySelectorAll('#tb [data-tvls]').forEach(b => b.classList.toggle('ghost', b.dataset.tvls !== k));
+  document.querySelectorAll('#tb [data-tvsec]').forEach(s => { s.hidden = k !== '전체' && s.dataset.tvsec !== k; });
+}
+
 async function tvLoad() {
   const [v, l, p] = await Promise.all([
     S.sb.from('unit_videos').select('*').order('ord'),
@@ -77,6 +91,7 @@ async function tabVideos() {
       // 관·영역을 고르면 다른 교재 단추가 빠지므로, 단추가 하나도 없는 학년 줄은 숨겨요
       + '.tvgs{margin:12px 0 16px;background:#fff;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden}.tvg{display:flex;align-items:flex-start;gap:12px;padding:10px 12px;border-top:1px solid #eef2f7}.tvg:first-child{border-top:0}.tvg:not(:has([data-tvb])){display:none}'
       + '.tvg-n{flex:none;width:52px;text-align:center;border-radius:10px;padding:7px 0;color:#fff;background:#475569}.tvg-b{display:flex;flex-wrap:wrap;gap:8px}'
+      + '.tvl{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}.tvl-s{margin:0 0 22px}.tvl-s[hidden]{display:none}.tvl-s h3{margin:0 0 8px;font-size:1.05rem}'
       + '.tvg-중1{background:#c8452f}.tvg-중2{background:#6d3fc4}.tvg-중3{background:#1d5fc2}.tvg-고1{background:#0f6b4f}'
       + '.bcv-ft{display:flex;flex-direction:column;gap:5px;padding:7px 9px 9px}.bcv-ft .row{gap:5px;flex-wrap:wrap}.bcv-ft .btn.small{padding:4px 9px;font-size:.78rem}.bcv-ft .badge{font-size:.72rem}'
       + '.bcv-card .vthumb .vplay{width:30px;height:30px;font-size:12px}.bcv-card .vthumb .vlen{font-size:10px;padding:1px 5px}.bcv-card .vthumb .vfb{font-size:12px;padding:6px}'
@@ -88,16 +103,18 @@ async function tabVideos() {
   const bcGrid = () => {
     const us = units.slice().sort(unitSort);
     const nVid = us.filter(u => TV.vids.some(v => v.unit_id === u.id)).length;
-    return `<div class="tiny" style="margin:0 0 8px">유닛 ${us.length}개 · 영상이 있는 유닛 ${nVid}개 — 썸네일을 누르면 미리보기로 재생돼요.</div><div class="bcv-grid">${us.map(u => {
+    return `<div class="tiny" style="margin:0 0 8px">유닛 ${us.length}개 · 영상이 있는 유닛 ${nVid}개 — 썸네일을 누르면 미리보기로 재생돼요.</div>${tvByLesson(us.map(u => {
+      const no = +(String(u.code || '').match(/U(\d+)$/) || [])[1], ts = +(String(u.code || '').match(/T(\d+)$/) || [])[1];   // 8개 단원마다 한 단계 (통과 테스트와 같은 기준)
+      const k = no ? Math.ceil(no / 8) + '단계' : ts ? ts + '단계' : '기타';
       const code = String(u.code || '').replace(/^BC-/, ''), title = String(u.title || '').replace(/^U\d+\s*/, '');
       const v = TV.vids.filter(x => x.unit_id === u.id).sort((a, b) => a.ord - b.ord)[0];
       const hd = `<div class="bcv-hd"><span class="badge gray">${esc(code)}</span><b>${esc(title)}</b></div>`;
-      if (!v) return `<div class="bcv-card bcv-empty">${hd}<div class="bcv-ft"><span class="tiny">아직 영상이 없어요.</span><button class="btn small" data-tva="${u.id}">+ 영상 넣기</button></div></div>`;
+      if (!v) return { k, html: `<div class="bcv-card bcv-empty">${hd}<div class="bcv-ft"><span class="tiny">아직 영상이 없어요.</span><button class="btn small" data-tva="${u.id}">+ 영상 넣기</button></div></div>` };
       const s = tvStats(v.yt_id);
-      return `<div class="bcv-card">${hd}<button class="vthumb" data-tvp="${v.id}" title="미리보기">${typeof vThumb === 'function' ? vThumb(v) : ''}</button>
+      return { k, vid: 1, html: `<div class="bcv-card">${hd}<button class="vthumb" data-tvp="${v.id}" title="미리보기">${typeof vThumb === 'function' ? vThumb(v) : ''}</button>
         <div class="bcv-ft">${s ? `<span class="badge ${s.n ? 'ok' : 'gray'}" style="align-self:flex-start">본 학생 ${s.n}명 · 완료 ${s.done}명</span>` : ''}
-        <div class="row"><button class="btn small ghost" data-tvp="${v.id}">미리보기</button><button class="btn small ghost" data-tvd="${v.id}">빼기</button></div></div></div>`;
-    }).join('')}</div>`;
+        <div class="row"><button class="btn small ghost" data-tvp="${v.id}">미리보기</button><button class="btn small ghost" data-tvd="${v.id}">빼기</button></div></div></div>` };
+    }))}`;
   };
   // 모든 교재: 그 교재의 영상 전체를 썸네일 격자로 한눈에 (과/챕터 순서). 한 영상이 여러 단원에 걸리면 카드 하나로 묶어요.
   const genGrid = () => {
@@ -105,24 +122,23 @@ async function tabVideos() {
     const byYt = new Map(); bookVids.forEach(v => { if (!byYt.has(v.yt_id)) byYt.set(v.yt_id, []); byYt.get(v.yt_id).push(v); });
     const groups = [...byYt.values()].map(arr => { arr.sort((a, b) => (a.ord || 0) - (b.ord || 0)); return { v: arr[0], arr }; })
       .sort((a, b) => (a.v.lesson || 999) - (b.v.lesson || 999) || (a.v.no || 0) - (b.v.no || 0) || (a.v.ord || 0) - (b.v.ord || 0));
-    const tag = v => v.lesson === 99 ? '외부지문' : (v.lesson ? (isCh ? 'Ch.' + v.lesson : v.lesson + '과') : '기타');
     const cards = groups.map(({ v, arr }) => {
       const us = arr.map(x => ({ x, u: x.unit_id ? T.units.find(u => u.id === x.unit_id) : null })).filter(z => z.u)
         .sort((a, b) => String(a.u.lesson).localeCompare(String(b.u.lesson), undefined, { numeric: true }));
       const s = tvStats(v.yt_id);
       const part = us.filter(z => z.x.start_sec != null).map(z => `<button class="btn small ghost" data-tvp="${z.x.id}" data-at="${z.x.start_sec}" title="${esc(z.u.title)}">▶ ${esc(z.u.lesson || '')} (${tvLen2(z.x.start_sec)})</button>`).join('');
       const serse = v.serse_sec != null ? `<button class="btn small ghost" data-tvp="${v.id}" data-at="${v.serse_sec}">✍️ 서술형 (${tvLen2(v.serse_sec)})</button>` : '';
-      return `<div class="bcv-card"><div class="bcv-hd"><span class="badge gray">${esc(tag(v))}</span><b>${esc(v.title)}</b></div>
+      return { k: tvTag(TV.book, v.lesson), vid: 1, html: `<div class="bcv-card"><div class="bcv-hd"><b>${esc(String(v.title || '').replace(/^\d+과\s+/, ''))}</b></div>
         <button class="vthumb" data-tvp="${v.id}" title="미리보기">${typeof vThumb === 'function' ? vThumb(v) : ''}</button>
         <div class="bcv-ft">${s ? `<span class="badge ${s.n ? 'ok' : 'gray'}" style="align-self:flex-start">본 학생 ${s.n}명 · 완료 ${s.done}명</span>` : ''}
         ${part || serse ? `<div class="row">${part}${serse}</div>` : ''}
-        <div class="row"><button class="btn small ghost" data-tvp="${v.id}">미리보기</button><button class="btn small ghost" data-tvd="${v.id}">빼기</button></div></div></div>`;
-    }).join('');
+        <div class="row"><button class="btn small ghost" data-tvp="${v.id}">미리보기</button><button class="btn small ghost" data-tvd="${v.id}">빼기</button></div></div></div>` };
+    });
     const withV = new Set(bookVids.map(v => v.unit_id).filter(Boolean));
     const empty = units.filter(u => !withV.has(u.id));
     const emptyHtml = empty.length ? `<details style="margin-top:12px"><summary class="tiny" style="cursor:pointer">영상이 없는 단원 ${empty.length}개 (눌러서 영상 넣기)</summary>
       <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">${empty.map(u => `<button class="btn small ghost" data-tva="${u.id}">${esc(u.lesson ? u.lesson + ' ' : '')}${esc(u.title)} +</button>`).join('')}</div></details>` : '';
-    return cards ? `<div class="bcv-grid">${cards}</div>${emptyHtml}` : `<p class="tiny">이 교재에는 아직 영상이 없어요.</p>${emptyHtml}`;
+    return cards.length ? `${tvByLesson(cards)}${emptyHtml}` : `<p class="tiny">이 교재에는 아직 영상이 없어요.</p>${emptyHtml}`;
   };
   const rowsOld = (chap ? chap.html : '') + (chap ? chap.restUnits : units).map(u => {
     const vs = TV.vids.filter(v => v.unit_id === u.id).sort((a, b) => a.ord - b.ord);
@@ -146,7 +162,8 @@ async function tabVideos() {
     <div class="card soft"><p class="muted" style="margin:0">여기서 넣은 영상은 학생 화면의 해당 단원에 <b>🎬 영상 강의</b> 버튼으로 나와요. 학생에게는 그 단원이 <b>배정</b>되어 있어야 보여요. 지금 연결된 영상은 모두 <b>${total}개</b>예요.</p></div>
     <div class="tvgs">${tvBookRows(books, vidCount)}</div>
     ${tvLibBar()}${rows || ''}</div>`;
-  tb.querySelectorAll('[data-tvb]').forEach(b => b.onclick = () => { TV.book = b.dataset.tvb; tabVideos(); });
+  tb.querySelectorAll('[data-tvb]').forEach(b => b.onclick = () => { TV.book = b.dataset.tvb; TV.les = null; tabVideos(); });
+  tb.querySelectorAll('[data-tvls]').forEach(b => b.onclick = () => tvPickLesson(b.dataset.tvls));
   tb.querySelectorAll('[data-tvp]').forEach(b => b.onclick = () => tvPreview(b.dataset.tvp, b.dataset.at != null ? +b.dataset.at : null));
   tb.querySelectorAll('[data-tvd]').forEach(b => b.onclick = () => tvDelete(b.dataset.tvd));
   tb.querySelectorAll('[data-tva]').forEach(b => b.onclick = () => tvAdd(b.dataset.tva));
@@ -192,7 +209,7 @@ function tvAddLib() {
     const chapters = bg.querySelector('#tvc').value.split('\n').map(l => l.trim().match(/^(\d{1,2}:\d{2}(?::\d{2})?)\s+(.+)$/)).filter(Boolean).map(m => [m[1], m[2]]);
     const { error } = await S.sb.from('unit_videos').insert({ unit_id: null, school_book: TV.book, lesson, no, yt_id: yt, title, len_sec: len, chapters, ord: no });
     if (error) return toast('넣지 못했어요: ' + (/duplicate|unique/i.test(error.message) ? '이미 들어 있는 영상이에요' : error.message));
-    bg.remove(); toast('영상 강의실에 넣었어요 ♥'); tabVideos();
+    TV.les = tvTag(TV.book, lesson); bg.remove(); toast('영상 강의실에 넣었어요 ♥'); tabVideos();
   };
 }
 
