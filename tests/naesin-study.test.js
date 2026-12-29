@@ -26,16 +26,19 @@ test('하: 영어를 쓰는 문제가 하나도 없다', () => {
 test('원장님 화면의 단계 이름은 학생 화면 단계와 같고 겹치지 않는다', () => {
   for (const l of ['lo', 'mid', 'hi']) {
     const a = [...run(`nsSteps(NS_PACKS[0], '${l}', [{ school_book: '미래엔(문영인) 중2', lesson: 1, title: '1과 본문' }, { school_book: '미래엔(문영인) 중2', lesson: 2, title: '2과 본문' }])`)];
-    assert.strictEqual(a[0], '영상/1과 본문'); assert.deepStrictEqual([...new Set(a.map(k => k.split('/')[0]))], ['영상', '어휘', '워크북 어휘', '대화문', '워크북 대화문', '문법', '워크북 문법', '본문', '워크북 본문']);   // 같은 과 영상만
-    assert.deepStrictEqual(a.filter(k => !/^(영상|워크북)/.test(k)).sort(), [...steps(l, 0).map(s => s.n)].sort()); assert.strictEqual(new Set(a).size, a.length);
+    assert.deepStrictEqual([...new Set(a.map(k => k.split('/')[0]))], ['어휘', '워크북 어휘', '종이 시험 어휘', '대화문', '워크북 대화문', '종이 시험 대화문', '문법', '워크북 문법', '종이 시험 문법', '본문 영상', '본문', '워크북 본문', '종이 시험 본문']); assert.strictEqual(a.filter(k => /영상/.test(k)).length, 1);   // 같은 과 영상만
+    assert.deepStrictEqual(a.filter(k => !/(영상|워크북|종이 시험)/.test(k.split('/')[0])).sort(), [...steps(l, 0).map(s => s.n)].sort()); assert.strictEqual(new Set(a).size, a.length);
     assert.ok(a.every(k => k.length <= 60));
   }
 });
 test('학생마다 정한 순서를 따르고, 나중에 생긴 영상은 맨 앞에 온다', () => {
   const o = v => [...run(`nsStages(NS_PACKS[0], 'mid', ${v}, ['본문', '워크북 본문', '어휘', '워크북 어휘', '대화문', '워크북 대화문', '문법', '워크북 문법']).map(s => s.t)`)];
-  assert.strictEqual(o('[]')[0], '본문'); assert.strictEqual(o('[]').length, 8);
-  assert.deepStrictEqual(o("[{ school_book: '미래엔(문영인) 중2', lesson: 1, title: 'x' }]").slice(0, 2), ['영상', '본문']);
+  assert.strictEqual(o('[]').filter(t => !/^종이/.test(t))[0], '본문'); assert.strictEqual(o('[]').length, 12);
+  assert.deepStrictEqual(o("[{ school_book: '미래엔(문영인) 중2', lesson: 1, title: 'x' }]").filter(t => !/^종이/.test(t)).slice(0, 2), ['영상', '본문']);
   assert.strictEqual(run('nsPages([3, 4, 5, 7])'), '3~5·7쪽');
+});
+test('원장님은 워크북과 종이 시험만 대신 표시할 수 있다', () => {
+  assert.deepStrictEqual(['워크북 어휘/워크북 풀기', '종이 시험 본문/종이 시험 보기', '어휘/어휘 시험', '문법 영상/2과 문법'].map(k => run(`nsHand('${k}')`)), [true, true, false, false]);
 });
 test('워크북 그림을 넣은 과는 쪽마다 그림이 있고 인쇄용 파일이 있다', () => {
   for (const p of JSON.parse(run('JSON.stringify(NS_PACKS)')).filter(p => p.book_dir)) {

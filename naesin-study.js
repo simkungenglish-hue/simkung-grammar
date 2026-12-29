@@ -1,4 +1,4 @@
-/* 심쿵에듀 내신대비 단원 학습: 영상 → 온라인 학습과 워크북(어휘·대화문·문법·본문) → 동형 모의고사(준비 중), 난이도 하·중·상
+/* 심쿵에듀 내신대비 단원 학습: 영역마다 (영상) → 온라인 학습 → 워크북 → 종이 시험, 마지막에 동형 모의고사(준비 중), 난이도 하·중·상
    단원 자료는 naesin-m2-mirae1.js 같은 파일이 window.NS_PACKS 에 넣어요.
    난이도는 원장님이 학생마다 정하고(naesin_assign), 기록은 난이도마다 따로 남아요(naesin_progress).
    앱의 다른 화면과 모양·단추가 섞이지 않게 따로 떨어진 칸(shadow DOM) 안에 그려요. */
@@ -8,18 +8,26 @@ const NS = { asg: [], prog: [] };
 const nsPack = id => (window.NS_PACKS || []).find(p => p.id === id);
 /* 이 단원의 교과서 영상 (영상 강의 화면에 올린 것 가운데 교과서·과가 같은 것) */
 const nsVids = (p, list) => (list || []).filter(v => v.school_book === p.book + ' ' + p.grade && parseInt(v.lesson) === parseInt(p.lesson)).sort((a, b) => (a.no || 0) - (b.no || 0));
-/* 기본 순서: 영상 → 어휘 → 워크북 어휘 → 대화문 → 워크북 대화문 → 문법 → 워크북 문법 → 본문 → 워크북 본문.
+/* 기본 순서: 어휘 → 대화문 → 문법 → 본문, 영역마다 (영상) → 온라인 학습 → 워크북 → 종이 시험.
+   영상은 제목에 「문법」「본문」처럼 영역 이름이 있으면 그 영역 앞에, 없으면 맨 앞에 놓아요.
    원장님이 학생마다 바꾼 순서(naesin_assign.ord)가 있으면 그대로 따라요. 마지막 시험은 동형 모의고사가 준비되면 넣어요 */
 const nsPages = a => a.reduce((r, n) => { const l = r[r.length - 1]; if (l && l[1] === n - 1) l[1] = n; else r.push([n, n]); return r; }, []).map(([x, y]) => x === y ? x : x + '~' + y).join('·') + '쪽';
 function nsLink(p, st, vids, f, ord) {
   const out = [], vs = nsVids(p, vids);
-  if (vs.length) out.push({ n: '🎬 영상', t: '영상', d: '교과서 영상으로 먼저 이해해요', s: vs.map(v => [String(v.title).slice(0, 50), '끝까지 보면 완료돼요', '영상', () => f.video(v)]) });
-  for (const t of ['어휘', '대화문', '문법', '본문']) {
+  const AR = ['어휘', '대화문', '문법', '본문'], area = v => AR.find(t => String(v.title).includes(t)) || '';
+  const film = t => { const l = vs.filter(v => area(v) === t), k = (t + ' 영상').trim(); if (l.length) out.push({ n: '🎬 ' + k, t: k, d: '교과서 영상으로 먼저 이해해요', s: l.map(v => [String(v.title).slice(0, 50), '끝까지 보면 완료돼요', '영상', () => f.video(v)]) }); };
+  film('');
+  for (const t of AR) {
+    film(t);
     const s = st.find(x => x.t === t), b = (p.book_parts || {})[t];
     if (s) out.push({ ...s, n: '💻 ' + t });
     if (b) out.push({ n: '✏️ 워크북 ' + t, t: '워크북 ' + t, d: nsPages(b) + ' · 종이나 노트에 풀어요', s: [['워크북 풀기', '풀고 나서 완료를 눌러요', nsPages(b), () => f.book(b)]] });
+    if (s) out.push({ n: '📝 종이 시험 ' + t, t: '종이 시험 ' + t, d: '원장님이 주신 시험지로 봐요', s: [['종이 시험 보기', '보고 나서 완료를 눌러요', '종이', () => f.paper(t)]] });
   }
-  return ord ? out.sort((a, b) => ord.indexOf(a.t) - ord.indexOf(b.t)) : out;
+  if (!ord) return out;
+  // 순서를 정해 둔 뒤에 새로 생긴 단계(나중에 올린 영상 등)는 기본 순서의 앞 단계 바로 뒤에 놓아요
+  const base = out.map(x => x.t), at = t => { for (let k = base.indexOf(t); k >= 0; k--) { const i = ord.indexOf(base[k]); if (i >= 0) return i + (base[k] === t ? 0 : .5); } return -1; };
+  return out.sort((a, b) => at(a.t) - at(b.t));
 }
 const NS_CSS = `.vid{position:relative;width:100%;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#000}.bkp{display:block;width:100%;border:1px solid var(--line);border-radius:12px;margin-bottom:12px;background:#fff}.btn:disabled{opacity:.5;cursor:default}
 :host{--c:#4338ca;--c2:#312e81;--cs:#eef2ff;--bg:#f4f6fb;--ink:#0f172a;--mut:#55637a;--line:#dfe5ee;--ok:#047857;--oks:#e7f8f0;--bad:#c81e1e;--bads:#fdeeee}
@@ -144,6 +152,10 @@ function book(ps){
  else page(`<div class="card"><p class="qk" style="margin:0 0 10px">워크북 ${nsPages(ps)}이에요. 종이 워크북이 있으면 거기에, 없으면 화면을 보며 노트에 풀어요.</p><a class="btn g w" style="display:block;text-align:center;text-decoration:none" href="${pack.book_dir}book.pdf#page=${ps[0]}" target="_blank" rel="noopener">인쇄용 파일 열기</a></div>${ps.map(n=>`<img class="bkp" loading="lazy" alt="워크북 ${n}쪽" src="${pack.book_dir}${String(n).padStart(2,'0')}.webp">`).join('')}${doneBtn('다 풀었어요')}`);
  $('#fin').onclick=finish;
 }
+function paper(t){
+ page(`<div class="card"><p class="q">${t} 종이 시험</p><p class="qk">원장님이 주신 시험지로 시험을 보고 나서 아래 단추를 눌러요.</p></div>${doneBtn('시험 봤어요')}`);
+ $('#fin').onclick=finish;
+}
 
 /* ----- 어휘 ----- */
 function vList(){
@@ -253,7 +265,7 @@ function gram(){
 const fresh=()=>({done:{},open:0,score:{}});
 let lv=opt.lv||'mid';
 const K=pack.make({lv:()=>lv,shuf,mc,ox,ty,or,first,wr,vList,memo,pairs,quiz,talk,read,blank,gram,pick,fix});
-for(const l in K.LV)K.LV[l]={...K.LV[l],st:nsLink(pack,K.LV[l].st,opt.videos,{video,book},opt.ord)};
+for(const l in K.LV)K.LV[l]={...K.LV[l],st:nsLink(pack,K.LV[l].st,opt.videos,{video,book,paper},opt.ord)};
 let P=fresh(),ST=K.LV[lv].st;
 const stepKey=(i,j)=>ST[i].t+'/'+ST[i].s[j][0];   // 기록 이름: 「어휘/단어 보기」처럼 원장님 화면에서도 그대로 읽혀요
 ST.forEach((s,i)=>s.s.forEach((_,j)=>{const r=(opt.rows||[]).find(x=>x.step===stepKey(i,j));if(!r)return;if(r.done)P.done[i+'.'+j]=1;if(r.score!=null)P.score[i+'.'+j]=r.score;}));
@@ -304,7 +316,7 @@ function nsHomeCards() {
   return NS.asg.map(a => { const p = nsPack(a.pack), st = nsSteps(p, a.level, ST.videos, a.ord), done = new Set(nsRows(a.student_id, a.pack, a.level).filter(r => r.done).map(r => r.step)), n = st.filter(k => done.has(k)).length, nx = st.find(k => !done.has(k));
     return `<div class="card nscard"><div class="row between"><div><h2 style="margin:0">📘 내신대비 · ${esc(p.lesson)}</h2><div class="muted">${esc(p.book)} ${esc(p.grade)} · ${NS_LV[a.level]} · ${nx ? '다음: ' + esc(nx.replace('/', ' · ')) : '모두 끝냈어요 🎉'}</div></div>
       <button class="btn" data-nsgo="${esc(a.pack)}">${nx ? (n ? '이어서' : '시작하기') : '다시 보기'}</button></div>
-      <div class="progress" style="margin-top:10px"><i style="width:${pct(n, st.length) || 0}%"></i></div><div class="tiny">${n}/${st.length} 단계 완료 · 영상 → 온라인 학습·워크북 → 시험</div></div>`; }).join('');
+      <div class="progress" style="margin-top:10px"><i style="width:${pct(n, st.length) || 0}%"></i></div><div class="tiny">${n}/${st.length} 단계 완료 · 온라인 학습 → 워크북 → 종이 시험</div></div>`; }).join('');
 }
 function nsOpen(packId) {
   const a = NS.asg.find(x => x.pack === packId); if (!a) return studentHome();
@@ -340,17 +352,18 @@ async function nsTLoad() {
 }
 /* 학생의 교과서·학년에 맞는 단원 + 이미 정해 준 단원 (체험용 계정에는 모든 단원) */
 const nsFor = s => (window.NS_PACKS || []).filter(p => isPvStu(s) || (p.book === s.naesin_book && p.grade === String(s.grade || '').trim()) || NST.asg.some(a => a.student_id === s.id && a.pack === p.id));
+const nsHand = k => /^(워크북|종이 시험) /.test(k);   // 종이로 하는 단계: 학생이나 원장님이 완료만 눌러요
 function nsTCard(s) {
   const rows = nsFor(s).map(p => {
     const a = NST.asg.find(x => x.student_id === s.id && x.pack === p.id), lvs = Object.keys(NS_LV).filter(l => (a && a.level === l) || NST.prog.some(r => r.student_id === s.id && r.pack === p.id && r.level === l));
     const hist = lvs.map(l => {
       const st = nsSteps(p, l, NST.vids, a && a.ord), rs = NST.prog.filter(r => r.student_id === s.id && r.pack === p.id && r.level === l), by = k => rs.find(r => r.step === k), n = st.filter(k => (by(k) || {}).done).length, last = rs.map(r => r.done_at).sort().pop();
       return `<details class="nsh" ${a && a.level === l ? 'open' : ''}><summary><b>${NS_LV[l]}</b> ${n}/${st.length}단계 <span class="tiny">시간 ${stuMin(rs.reduce((t, r) => t + (r.time_sec || 0), 0))}${last ? ' · 마지막 ' + fmtDT(last) : ''}</span></summary>
-        <div class="spills">${st.map(k => { const r = by(k), nm = esc(k.replace('/', ' · ')); return `<span class="spill ${r ? (r.done ? 'done' : 'bad') : ''}">${r ? (r.done ? '✓' : '⚠') : '·'} ${nm}${r && r.score != null ? ` <small>${r.score}점${r.tries > 1 ? ' · ' + r.tries + '번' : ''}</small>` : ''}</span>`; }).join('')}</div></details>`; }).join('');
+        <div class="spills">${st.map(k => { const r = by(k), nm = esc(k.replace('/', ' · ')); if (a && a.level === l && nsHand(k)) return `<button type="button" class="spill ${r && r.done ? 'done' : ''}" style="cursor:pointer;font:inherit" data-nsmk="${esc(p.id)}|${esc(k)}" aria-pressed="${!!(r && r.done)}">${r && r.done ? '✓' : '○'} ${esc(k.split('/')[0])}</button>`; return `<span class="spill ${r ? (r.done ? 'done' : 'bad') : ''}">${r ? (r.done ? '✓' : '⚠') : '·'} ${nm}${r && r.score != null ? ` <small>${r.score}점${r.tries > 1 ? ' · ' + r.tries + '번' : ''}</small>` : ''}</span>`; }).join('')}</div></details>`; }).join('');
     return `<div class="gu ${a ? 'ing' : ''}"><div class="gu-h"><div class="gu-t"><b>${esc(p.lesson)} · ${esc(p.title)}</b><div class="tiny">${esc(p.book)} ${esc(p.grade)}</div></div>
       <div class="row noprint" style="gap:6px;flex-wrap:wrap;align-items:center"><select data-nslv="${esc(p.id)}" aria-label="난이도"><option value="">배정 안 함</option>${Object.entries(NS_LV).map(([k, n]) => `<option value="${k}" ${a && a.level === k ? 'selected' : ''}>${n}</option>`).join('')}</select>
       ${a ? `<label class="tiny" style="display:flex;gap:4px;align-items:center;margin:0"><input type="checkbox" data-nslk="${esc(p.id)}" ${a.locked ? 'checked' : ''} style="width:auto"> 순서대로만 열기</label>` : ''}${a ? `<button class="btn small ghost" data-nsod="${esc(p.id)}">순서 바꾸기</button>` : ''}<button class="btn small ghost" data-nspv="${esc(p.id)}">미리 보기</button></div></div>${hist}</div>`; }).join('');
-  return rows ? `<div class="card" id="nstcard" style="margin-top:12px"><h3 style="margin:0 0 6px">📘 내신대비 단원 학습 <span class="tiny">영상 → 온라인 학습·워크북 → 시험(준비 중) · 난이도나 순서를 바꿔도 앞 기록은 남아요</span></h3>${rows}</div>` : '';
+  return rows ? `<div class="card" id="nstcard" style="margin-top:12px"><h3 style="margin:0 0 6px">📘 내신대비 단원 학습 <span class="tiny">영역마다 온라인 학습 → 워크북 → 종이 시험 · 워크북과 종이 시험은 눌러서 완료를 표시해요 · 난이도나 순서를 바꿔도 앞 기록은 남아요</span></h3>${rows}</div>` : '';
 }
 async function nsTSet(sid, pack, ch) {
   const old = NST.asg.find(x => x.student_id === sid && x.pack === pack), q = S.sb.from('naesin_assign');
@@ -359,6 +372,15 @@ async function nsTSet(sid, pack, ch) {
   if (error) toast(errText(error), 4000);
   else { NST.asg = NST.asg.filter(x => x !== old).concat(row.level ? [row] : []); toast('ord' in ch ? '이 학생의 순서를 저장했어요' : row.level ? `${NS_LV[row.level]} · ${row.locked ? '순서대로 열려요' : '모든 단계가 열려요'}` : '배정을 풀었어요. 학습 기록은 그대로 남아요'); }
   nsTInject(sid);
+}
+/* 원장님: 학생 대신 워크북·종이 시험 완료를 표시하거나 취소해요 */
+async function nsTMark(sid, pack, step) {
+  const a = NST.asg.find(x => x.student_id === sid && x.pack === pack), id = { student_id: sid, pack, level: a.level, step }, old = NST.prog.find(r => nsSame(r, id)), nm = step.split('/')[0];
+  if (old && old.done && !confirm(nm + ' 완료 표시를 취소할까요?')) return;
+  const q = S.sb.from('naesin_progress'), row = { ...id, score: null, done: true, tries: 1, time_sec: 0, done_at: new Date().toISOString() }, off = old && old.done;
+  const { error } = off ? await q.delete().eq('student_id', sid).eq('pack', pack).eq('level', a.level).eq('step', step) : await q.upsert([row], { onConflict: 'student_id,pack,level,step' });
+  if (error) return toast(errText(error), 4000);
+  NST.prog = NST.prog.filter(r => r !== old).concat(off ? [] : [row]); toast(nm + (off ? ' 완료를 취소했어요' : ' 완료로 표시했어요')); nsTInject(sid);
 }
 /* 이 학생만의 순서 정하기 (시험은 늘 마지막) */
 function nsTOrder(sid, pack) {
@@ -378,11 +400,12 @@ function nsTOrder(sid, pack) {
 function nsTInject(sid) {
   const s = T.sById[sid], tb = $('#tb'); if (!s || !tb || T.stuSid !== sid) return;
   const old = $('#nstcard'); if (old) old.remove();
-  if (!NST.ok || T.gwan === '초등' || T.gwan === '고등') return;
+  if (!NST.ok || (T.gwan && T.gwan !== gwOfGrade(s.grade))) return;
   const at = tb.querySelector('.bkgrid'), h = nsTCard(s); if (!at || !h) return;
   at.insertAdjacentHTML('afterend', h);
   tb.querySelectorAll('[data-nslv]').forEach(e => e.onchange = () => nsTSet(sid, e.dataset.nslv, { level: e.value }));
   tb.querySelectorAll('[data-nslk]').forEach(e => e.onchange = () => nsTSet(sid, e.dataset.nslk, { locked: e.checked }));
+  tb.querySelectorAll('[data-nsmk]').forEach(e => e.onclick = () => nsTMark(sid, ...e.dataset.nsmk.split('|')));
   tb.querySelectorAll('[data-nsod]').forEach(e => e.onclick = () => nsTOrder(sid, e.dataset.nsod));
   tb.querySelectorAll('[data-nspv]').forEach(e => e.onclick = () => {
     const a = NST.asg.find(x => x.student_id === sid && x.pack === e.dataset.nspv);
