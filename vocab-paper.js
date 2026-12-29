@@ -10,7 +10,7 @@ const VP_NO = '①②③④⑤';
 /* ---------- 단어 모으기: 단어장 + 내신대비 단원 어휘 ---------- */
 function vpBooks() {
   const L = VT.books.filter(b => vtUnits(b.id).length).map(b => ({ id: b.id, title: b.title, units: vtUnits(b.id).map(u => ({ id: u.id, name: vtUnitLabel(b, u), items: vtItems(u.id) })) }));
-  (window.NS_PACKS || []).forEach(p => {
+  [...(window.NS_PACKS || [])].reverse().forEach(p => {
     const W = p.make(new Proxy({ lv: () => 'mid', shuf: a => a }, { get: (o, k) => o[k] || (() => ({})) })).W; if (!W) return;
     L.unshift({ id: 'ns:' + p.id, title: `내신 ${p.book} ${p.grade} ${p.lesson}`, units: W.map((g, i) => ({ id: 'ns' + i, name: g.t, items: g.w.map(w => ({ word: w.en, meaning: w.ko })) })) });
   });

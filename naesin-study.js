@@ -140,7 +140,8 @@ async function video(v){
   if(len&&me.sec>=len*.8)on('잘 봤어요! 아래 단추를 눌러 주세요.');else if(len&&!was)$('#vs').textContent=`${Math.floor(me.sec/len*100)}% 봤어요. 80%를 넘으면 아래 단추가 켜져요.`;},1000);
 }
 function book(ps){
- page(`<div class="card"><p class="qk" style="margin:0 0 10px">워크북 ${nsPages(ps)}이에요. 종이 워크북이 있으면 거기에, 없으면 화면을 보며 노트에 풀어요.</p><a class="btn g w" style="display:block;text-align:center;text-decoration:none" href="${pack.book_dir}book.pdf#page=${ps[0]}" target="_blank" rel="noopener">인쇄용 파일 열기</a></div>${ps.map(n=>`<img class="bkp" loading="lazy" alt="워크북 ${n}쪽" src="${pack.book_dir}${String(n).padStart(2,'0')}.webp">`).join('')}${doneBtn('다 풀었어요')}`);
+ if(!pack.book_dir)page(`<div class="card"><p class="q">워크북 ${nsPages(ps)}</p><p class="qk">종이 워크북을 풀고 나서 아래 단추를 눌러요.</p></div>${doneBtn('다 풀었어요')}`);
+ else page(`<div class="card"><p class="qk" style="margin:0 0 10px">워크북 ${nsPages(ps)}이에요. 종이 워크북이 있으면 거기에, 없으면 화면을 보며 노트에 풀어요.</p><a class="btn g w" style="display:block;text-align:center;text-decoration:none" href="${pack.book_dir}book.pdf#page=${ps[0]}" target="_blank" rel="noopener">인쇄용 파일 열기</a></div>${ps.map(n=>`<img class="bkp" loading="lazy" alt="워크북 ${n}쪽" src="${pack.book_dir}${String(n).padStart(2,'0')}.webp">`).join('')}${doneBtn('다 풀었어요')}`);
  $('#fin').onclick=finish;
 }
 
@@ -211,7 +212,7 @@ function talk(){
  app.querySelectorAll('[data-one]').forEach(b=>b.onclick=()=>{run++;hush();const [i,k]=b.dataset.one.split('.').map(Number);say(K.D[i].l[k][1],k%2?.75:1.25);});
 }
 function read(){
- page(`<div class="row" style="margin-bottom:12px"><button class="btn" id="all">▶ 전체 듣기</button>${koBtn}</div><div class="card"><b>${esc(pack.passage)}</b>${K.S.map((s,i)=>`<div class="sen bub-r"><span class="en">${i+1}. ${esc(s[0])}</span><button class="sp" aria-label="${i+1}번 문장 듣기" data-say="${esc(s[0])}">🔊</button>${s[3]?`<span class="tag">핵심문법 ${s[3]===1?'①':'②'}</span>`:''}<span class="ko">${esc(s[1])}</span>${lv==='lo'?'':`${lv==='lo'?'':`${lv==='lo'?'':`<span class="pt">${esc(s[2])}</span>`}`}`}</div>`).join('')}</div>${doneBtn()}`);
+ page(`<div class="row" style="margin-bottom:12px"><button class="btn" id="all">▶ 전체 듣기</button>${koBtn}</div><div class="card"><b>${esc(pack.passage)}</b>${K.S.map((s,i)=>`<div class="sen bub-r"><span class="en">${i+1}. ${esc(s[0])}</span><button class="sp" aria-label="${i+1}번 문장 듣기" data-say="${esc(s[0])}">🔊</button>${s[3]?`<span class="tag">핵심문법 ${['','①','②','①·②'][s[3]]}</span>`:''}<span class="ko">${esc(s[1])}</span>${lv==='lo'?'':`${lv==='lo'?'':`${lv==='lo'?'':`<span class="pt">${esc(s[2])}</span>`}`}`}</div>`).join('')}</div>${doneBtn()}`);
  koWire();app.querySelectorAll('[data-say]').forEach(b=>b.onclick=()=>{run++;hush();say(b.dataset.say);});$('#all').onclick=()=>play([...app.querySelectorAll('.sen')],K.S.map(s=>s[0]),()=>1);
 }
 
