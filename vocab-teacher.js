@@ -55,7 +55,7 @@ async function tabVocab() {
       <p class="tiny">${esc(errText(VT.err))}</p></div>`;
     return;
   }
-  const subs = [['now', '현황'], ['time', '학습 시간'], ['books', '단어장'], ['exam', '📝 시험'], ['wrong', '오답관리']].concat(typeof vtAI === 'function' ? [['ai', '🤖 AI 자동 만들기'], ['game', '게임·칭찬']] : []).concat([['print', '시험지 인쇄']]);
+  const subs = [['now', '현황'], ['time', '학습 시간'], ['books', '단어장'], ['exam', '📝 시험'], ['wrong', '오답관리']].concat(typeof vtAI === 'function' ? [['ai', '🤖 AI 자동 만들기'], ['game', '게임·칭찬']] : []).concat([['print', '🖨 시험지 은행']]);
   tb.innerHTML = `<div class="vsubs noprint">${subs.map(([k, n]) => `<button class="seg ${VT.sub === k ? 'on' : ''}" data-vs="${k}">${n}</button>`).join('')}
     <button class="btn ghost small" id="vrl" style="margin-left:auto">새로고침</button></div><div id="vb"></div>`;
   document.querySelectorAll('[data-vs]').forEach(b => b.onclick = () => { VT.sub = b.dataset.vs; VT.bookId = VT.sub === 'books' ? VT.bookId : null; if (VT.sub === 'now') VT.loaded = false; tabVocab(); });
@@ -675,7 +675,7 @@ function vtPrint() {
   if (!books.length) { $('#vb').innerHTML = '<div class="card muted">먼저 단어장을 만들어 주세요.</div>'; return; }
   const bid = VT.printBook && vtBook(VT.printBook) ? VT.printBook : books[0].id;
   const us = vtUnits(bid);
-  $('#vb').innerHTML = `<div class="card"><h2>시험지 · 학습지 인쇄</h2>
+  $('#vb').innerHTML = `<div class="card"><h2>단어 목록 · 받아쓰기 인쇄 <span class="tiny">(저장되지 않아요)</span></h2>
     <div class="setgrid"><div><label>단어장</label><select id="pbk">${books.map(b => `<option value="${b.id}" ${b.id === bid ? 'selected' : ''}>${esc(b.title)}</option>`).join('')}</select></div>
       <div><label>종류</label><select id="pk"><option value="en">뜻 보고 영어 쓰기</option><option value="ko">영어 보고 뜻 쓰기</option><option value="mix">섞어서 (반반)</option><option value="list">외우기용 단어 목록</option><option value="phrase">2단어 표현 빈칸 쓰기</option><option value="dict">받아쓰기 (원장님이 불러 줘요)</option></select></div>
       <div><label>문제 순서</label><select id="po"><option value="shuf">섞기</option><option value="ord">유닛 순서대로</option></select></div>
@@ -729,8 +729,8 @@ function vtPrintSheet({ title, items, kind, key, name }) {
     .q.dq .line{min-width:45mm}.q.dq .k{margin-left:6px;font-size:8.5pt;color:#888;max-width:35%}
     .pb{break-after:page}`);
 }
-function vtOpenPrint(title, body, css) {
-  const w = window.open('', '_blank');
+function vtOpenPrint(title, body, css, win) {
+  const w = win || window.open('', '_blank');
   if (!w) return toast('팝업이 막혀 있어요. 브라우저 주소창 옆에서 팝업을 허용해 주세요.', 5000);
   w.document.write(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>${esc(title)}</title><style>
     @page{size:A4;margin:9mm 10mm}*{box-sizing:border-box}body{font-family:'Pretendard','Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif;color:#222;margin:0;font-size:10.5pt;line-height:1.45;-webkit-print-color-adjust:exact;print-color-adjust:exact}
