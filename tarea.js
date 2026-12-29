@@ -4,7 +4,7 @@
 'use strict';
 (function () {
   const AREAS = [['', '전체'], ['gram', '문법'], ['nae', '내신'], ['voc', '어휘']];
-  const TABSET = { gram: ['today', 'review', 'questions', 'videos'], nae: ['today', 'review', 'questions', 'videos'], voc: ['vocab', 'today'] };
+  const TABSET = { gram: ['today', 'review', 'bank', 'questions', 'videos'], nae: ['today', 'review', 'bank', 'questions', 'videos'], voc: ['vocab', 'bank', 'today'] };
   const TABNAME = { today: '학생별 현황·배정' };
   const h = /^#a-(gram|nae|voc)(?:~(.+))?$/.exec(location.hash || '');
   T.area = h ? h[1] : '';

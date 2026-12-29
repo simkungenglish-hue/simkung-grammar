@@ -107,10 +107,16 @@ function home(){
  hush();cur=null;const n=ST.reduce((a,s)=>a+s.s.length,0),d=ST.reduce((a,s,i)=>a+s.s.filter((_,j)=>P.done[i+'.'+j]).length,0);
  app.innerHTML=`<div class="hero"><small>📘 내신대비 · ${esc(K.LV[lv].n)}</small><h1>${esc(pack.book)} ${esc(pack.grade)} · ${esc(pack.lesson)}</h1><p>${esc(pack.title)}</p><div class="bar"><i style="width:${d/n*100}%"></i></div><p style="margin-top:6px;font-size:.9rem">${n}단계 가운데 ${d}단계 완료</p></div>${opt.preview?`<div class="lv" role="group" aria-label="난이도">${Object.keys(K.LV).map(k=>`<button data-lv="${k}" aria-pressed="${lv===k}" class="${lv===k?'on':''}">${K.LV[k].n}<small>${K.total(k)}문제</small></button>`).join('')}</div><p class="lvm">${K.LV[lv].m}</p>`:''}`+
  ST.map((s,i)=>{const c=s.s.filter((_,j)=>P.done[i+'.'+j]).length,u=unlocked(i),op=P.open===i&&u;
-  return `<section class="stage ${c===s.s.length?'done':''} ${u?'':'lock'}"><button data-st="${i}" aria-expanded="${op}" ${u?'':'aria-disabled="true"'}><span class="num">${c===s.s.length?'✓':i+1}</span><span><b>${s.n}</b><span class="sub">${u?s.d:'🔒 앞 단계를 먼저 마쳐요'}</span></span><span class="cnt">${c}/${s.s.length}</span></button>${op?`<div class="steps">${s.s.map((x,j)=>`<button class="step" data-go="${i}.${j}"><span class="ck ${P.done[i+'.'+j]?'on':''}">✓</span><span><b>${x[0]}</b><small>${x[1]}${P.score[i+'.'+j]!=null?` · 최근 ${P.score[i+'.'+j]}점`:''}</small></span><span class="pg ${x[2]==='새로 씀'?'new':''}">${/^\d/.test(x[2])?'워크북 ':''}${x[2]}</span></button>`).join('')}</div>`:''}</section>`;}).join('')+'<section class="stage lock"><button aria-disabled="true"><span class="num">★</span><span><b>📝 시험 · 동형 모의고사</b><span class="sub">준비 중이에요</span></span></button></section>';
+  return `<section class="stage ${c===s.s.length?'done':''} ${u?'':'lock'}"><button data-st="${i}" aria-expanded="${op}" ${u?'':'aria-disabled="true"'}><span class="num">${c===s.s.length?'✓':i+1}</span><span><b>${s.n}</b><span class="sub">${u?s.d:'🔒 앞 단계를 먼저 마쳐요'}</span></span><span class="cnt">${c}/${s.s.length}</span></button>${op?`<div class="steps">${s.s.map((x,j)=>`<button class="step" data-go="${i}.${j}"><span class="ck ${P.done[i+'.'+j]?'on':''}">✓</span><span><b>${x[0]}</b><small>${x[1]}${P.score[i+'.'+j]!=null?` · 최근 ${P.score[i+'.'+j]}점`:''}</small></span><span class="pg ${x[2]==='새로 씀'?'new':''}">${/^\d/.test(x[2])?'워크북 ':''}${x[2]}</span></button>`).join('')}</div>`:''}</section>`;}).join('')+bank()+'<section class="stage lock"><button aria-disabled="true"><span class="num">★</span><span><b>📝 시험 · 동형 모의고사</b><span class="sub">준비 중이에요</span></span></button></section>';
  app.querySelectorAll('[data-lv]').forEach(b=>b.onclick=()=>{lv=b.dataset.lv;ST=K.LV[lv].st;P=fresh();M={};home();});
+ app.querySelectorAll('[data-bk]').forEach(b=>b.onclick=()=>opt.bank(b.dataset.bk,lv));
  app.querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>{const i=+b.dataset.st;if(!unlocked(i))return;P.open=P.open===i?-1:i;home();});
  app.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{const [i,j]=b.dataset.go.split('.').map(Number);cur=[i,j];if(typeof AT!=='undefined')AT.start();ST[i].s[j][3]();window.scrollTo(0,0);});
+}
+/* 복습 문제은행: 온라인 학습을 마친 영역부터 열려요 */
+function bank(){
+ if(!opt.bank||!(window.NS_BANK||{})[pack.id])return '';
+ return `<section class="stage"><button aria-disabled="true" tabindex="-1" style="cursor:default"><span class="num">🎲</span><span><b>복습 문제은행</b><span class="sub">누를 때마다 새로운 10문제 · 몇 번이든 풀어요</span></span></button><div class="steps">${BK_AR.map(t=>{const i=ST.findIndex(s=>s.t===t),ok=opt.preview||(i>=0&&gate(i));return `<button class="step" data-bk="${t}" ${ok?'':'disabled style="opacity:.55;cursor:default"'}><span class="ck ${ok&&opt.past&&opt.past(t,lv)?'on':''}">✓</span><span><b>${t} 복습</b><small>${ok?esc(opt.past&&opt.past(t,lv)||'무작위 10문제'):'🔒 온라인 학습을 먼저 마쳐요'}</small></span></button>`;}).join('')}</div></section>`;
 }
 function page(html){const [i,j]=cur;app.innerHTML=`<div class="top"><button class="back">← 목록</button><h2>${ST[i].t} · ${ST[i].s[j][0]}</h2></div>${html}`;$('.back').onclick=home;}
 const finish=()=>{P.done[cur.join('.')]=1;const [i,j]=cur;if(j===ST[i].s.length-1&&i<ST.length-1)P.open=i+1;record(true);home();window.scrollTo(0,0);};
@@ -302,7 +308,8 @@ function nsHomeCards() {
 function nsOpen(packId) {
   const a = NS.asg.find(x => x.pack === packId); if (!a) return studentHome();
   shell('<p><a href="#" id="back">← 처음으로</a></p><div id="nshost"></div>');
-  const run = nsRun($('#nshost'), nsPack(packId), { lv: a.level, lock: a.locked, ord: a.ord, rows: nsRows(a.student_id, a.pack, a.level), videos: ST.videos, save: x => nsSave(a, x) });
+  const run = nsRun($('#nshost'), nsPack(packId), { lv: a.level, lock: a.locked, ord: a.ord, rows: nsRows(a.student_id, a.pack, a.level), videos: ST.videos, save: x => nsSave(a, x),
+    bank: ST.bank ? (t, l) => { run.quit(); bkOpenPack(packId, t, l, () => nsOpen(packId)); } : null, past: (t, l) => bkPast('p:' + packId, t, l) });
   $('#back').onclick = e => { e.preventDefault(); run.quit(); studentHome(); };
   window.scrollTo(0, 0);
   return run;
@@ -379,7 +386,8 @@ function nsTInject(sid) {
   tb.querySelectorAll('[data-nspv]').forEach(e => e.onclick = () => {
     const a = NST.asg.find(x => x.student_id === sid && x.pack === e.dataset.nspv);
     tb.innerHTML = '<p class="row between"><button class="btn ghost small" id="nsback">← 학생 화면으로</button><span class="tiny">미리 보기예요. 풀어도 학생 기록에 남지 않아요.</span></p><div id="nshost"></div>';
-    const run = nsRun($('#nshost'), nsPack(e.dataset.nspv), { lv: a ? a.level : 'mid', videos: NST.vids, ord: a && a.ord, preview: true });
+    const run = nsRun($('#nshost'), nsPack(e.dataset.nspv), { lv: a ? a.level : 'mid', videos: NST.vids, ord: a && a.ord, preview: true,
+      bank: (t, l) => { run.quit(); $('#nshost').outerHTML = '<div id="nshost"></div>'; bkPlay($('#nshost'), bkPackOpt(e.dataset.nspv, t, l, () => e.onclick())); } });
     $('#nsback').onclick = () => { run.quit(); stuView(sid); }; window.scrollTo(0, 0);
   });
 }

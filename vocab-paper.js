@@ -80,7 +80,7 @@ const vpPrint = (p, what, win) => vtOpenPrint(p.title + (what === 'a' ? ' 정답
 /* ---------- 화면 ---------- */
 async function vpLoad() {
   const r = await S.sb.from('vocab_papers').select('*').order('created_at', { ascending: false }).limit(500);
-  if (r.error) throw r.error; VP.list = r.data || [];
+  if (r.error) throw r.error; VP.all = r.data || []; VP.list = VP.all.filter(p => !p.spec.kind);   // spec.kind이 있으면 문제은행 시험지예요
 }
 const vpUsed = bookId => { const m = new Map(); (VP.list || []).filter(p => p.spec.book === bookId).forEach(p => p.questions.forEach(q => m.set(vpKey(q.w), (m.get(vpKey(q.w)) || 0) + 1))); return m; };
 /* 만들기 → 저장 → 인쇄. 새 창은 누른 순간 열어야 막히지 않아서 먼저 열어 둬요 */

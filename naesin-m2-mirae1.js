@@ -114,7 +114,7 @@ const Qs = {
   mc('상대가 시험을 잘 보기를 바랄 때','I hope you do well on the test.',['I think you did well on the test.','I know you do well on the test.','Did you do well on the test?'],'I hope + 주어 + 동사 ~하기를 바라.','알맞은 말은?')],
  dfill:()=>[
   ty('Juno, you look ____. Is something wrong?','worried','look + 형용사','준오야, 너 걱정스러워 보여. 무슨 일 있어?','w _'),
-  ty('What ____ I do?','should','조언을 구하는 말','어떻게 해야 할까?','s _'),
+  ty('What ____ I do?',['should','shall'],'조언을 구하는 말','어떻게 해야 할까?','s _'),
   ty('You should take a deep ____ before the test.','breath','breath 숨 / breathe 숨 쉬다','시험 전에 심호흡을 해 봐.','b _'),
   ty('I ____ you do well on the test.','hope','I hope + 주어 + 동사','시험 잘 보기를 바라.','h _'),
   ty('You should go home early and get some ____.','rest','get some rest 휴식을 취하다','집에 일찍 가서 쉬는 게 좋겠어.','r _'),
@@ -151,16 +151,16 @@ const Qs = {
   mc('The next letter came from Doyun, a boy who ~ 에서 a boy는?','Doyun',['a helper','Yuna','a new student helper'],'같은 사람을 가리키는 말','가리키는 말 찾기'),
   mc('“You don’t have to say anything special,” 에서 You는?','Doyun',['Yuna','the helper','most people'],'편지를 쓴 사람','가리키는 말 찾기')],
  pwrite:()=>[
-  ty('What did Yuna write about last week?',['She wrote about her sleep.','Yuna wrote about her sleep.'],'','질문에 완전한 영어 문장으로 답하세요'),
+  ty('What did Yuna write about last week?',['She wrote about her sleep.','Yuna wrote about her sleep.','She wrote a letter about her sleep.','Yuna wrote a letter about her sleep.','Last week, she wrote a letter about her sleep.','Last week, Yuna wrote a letter about her sleep.','She wrote about her sleep last week.','Yuna wrote about her sleep last week.'],'','질문에 완전한 영어 문장으로 답하세요'),
   or('나는 재미있는 것을 보고 싶다.','I want to watch something funny.',['I','want','to','watch','something','funny'],'something + 형용사'),
-  ty('How does Doyun feel when he talks to new people?',['He feels nervous.','He gets nervous.','Doyun feels nervous.','Doyun gets nervous.'],'He gets nervous.도 정답이에요.','질문에 완전한 영어 문장으로 답하세요'),
+  ty('How does Doyun feel when he talks to new people?',['He feels nervous.','He gets nervous.','Doyun feels nervous.','Doyun gets nervous.','He is nervous.','Doyun is nervous.','He feels nervous when he talks to new people.','He gets nervous when he talks to new people.','Doyun feels nervous when he talks to new people.','Doyun gets nervous when he talks to new people.'],'He gets nervous.도 정답이에요.','질문에 완전한 영어 문장으로 답하세요'),
   ty('너는 일찍 올 필요가 없다. (have to, come, early)','You don’t have to come early.','mustn’t는 ‘~하면 안 된다’라서 뜻이 달라요.','우리말에 맞게 쓰세요')],
  key:()=>{const L=[[0,'which','that'],[1,'who','that'],[6,'who','that'],[8,'who','that'],[13,'who','that']].map(([i,a,b])=>ty(S[i][0].replace(' '+a+' ',' ____ '),[a,b],S[i][2],S[i][1]));
   return L.concat([[7,'something easy'],[10,'something funny'],[11,'anything special']].map(([i,a])=>ty(S[i][0].replace(a,'____ ____'),a,'-thing으로 끝나는 말은 형용사가 뒤에서 꾸며요.',S[i][1],a.split(' ').map(x=>x[0]+' _').join('  '))));},
  gwrite:()=>[
   ty('I have a friend. She likes music. (who)',['I have a friend who likes music.'],'She를 빼고 who를 써요. who가 단수를 받으므로 likes예요.','관계대명사로 두 문장을 연결하세요'),
   ty('I read a book. It has many pictures. (which)',['I read a book which has many pictures.'],'It을 빼고 which를 써요.','관계대명사로 두 문장을 연결하세요'),
-  ty('나는 노래를 잘하는 친구가 있다. (a friend, who, sing, well)','I have a friend who sings well.','선행사가 단수라서 sings예요.','우리말에 맞게 쓰세요'),
+  ty('나는 노래를 잘하는 친구가 있다. (a friend, who, sing, well)',['I have a friend who sings well.','I have a friend who can sing well.'],'선행사가 단수라서 sings예요.','우리말에 맞게 쓰세요'),
   ty('나는 따뜻한 것을 마시고 싶다. (something, warm)','I want to drink something warm.','warm something은 틀린 말이에요.','우리말에 맞게 쓰세요')]
 };
 const CORE='look worried,serious,practice,nervous,lose,next to,get some rest,have a cold,take a deep breath,calm,advice,allow,choose,create,feed,imagine,memory,responsible,run into,on one’s own,worry,helper,sleep,wake up,be late for,leave,make friends,funny,special,carefully'.split(',');
@@ -215,7 +215,7 @@ Object.assign(Qs,{
   ty('When did Doyun move here?',['He moved here last month.','Doyun moved here last month.'],'a boy who moved here last month','질문에 완전한 영어 문장으로 답하세요'),
   ty('Where is the worry box?',['It is next to the library.','It’s next to the library.','It stands next to the library.','The worry box is next to the library.','The worry box stands next to the library.'],'a worry box which stands next to the library','질문에 완전한 영어 문장으로 답하세요'),
   ty('고민이 있는 학생들은 편지를 쓴다. (students, who, worries)',['Students who have worries write letters.'],'선행사가 복수라서 have예요.','우리말에 맞게 쓰세요'),
-  ty('대부분의 사람은 주의 깊게 들어 주는 친구를 좋아한다. (most, friends, who, carefully)',['Most people like friends who listen carefully.'],'동사 listen을 꾸미는 부사 carefully를 써요.','우리말에 맞게 쓰세요')]),
+  ty('대부분의 사람은 주의 깊게 들어 주는 친구를 좋아한다. (most, friends, who, carefully)',['Most people like friends who listen carefully.','Most people like friends who carefully listen.'],'동사 listen을 꾸미는 부사 carefully를 써요.','우리말에 맞게 쓰세요')]),
  hkey:()=>Qs.key().map(noh),
  hgram:()=>[
   mc('어법상 틀린 문장은?','The girl who are singing is my sister.',['I know a boy who plays chess.','Look at the cat which is on the roof.','I didn’t find anything new.'],'선행사 The girl이 단수라서 who is singing이에요.','심화'),
