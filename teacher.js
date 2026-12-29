@@ -11,6 +11,9 @@ const TABS = [['today', '오늘 현황'], ['vocab', '어휘'], ['naesin', '내�
 
 /* light=true: 문제·단원·학생·설정은 이미 받아 둔 것을 그대로 쓰고, 자주 바뀌는 풀이 기록·배정·메모만 새로 받아요 (데이터 송신량 절약).
    문제·단원·학생을 고친 뒤에는 loadTeacher()를 그대로 불러 전부 새로 받아요. */
+/* 이름이 「가상」으로 시작하는 계정은 원장님 체험용이라 인원수·목록·기록에서 모두 빼요.
+   T.pvOnly 는 반대로 체험용 계정만 보는 때예요 (체험할 학습을 배정할 때) */
+const isPvStu = s => /^가상/.test((s && s.name) || '');
 async function loadTeacher(light) {
   const sb = S.sb;
   if (light && !T.fullLoaded) light = false;   // 처음 한 번은 반드시 전부 받아요
@@ -37,9 +40,12 @@ async function loadTeacher(light) {
   ]);
   const err = (st && st.error) || as.error || (un && un.error) || (qs && qs.error) || at.error || nt.error;
   if (err) throw err;
-  T.asg = as.data; T.attempts = at.data; T.notes = nt.data;
+  if (!light) T.allStu = st.data;
+  T.students = T.allStu.filter(s => isPvStu(s) === !!T.pvOnly);
+  const shown = new Set(T.students.map(s => s.id)), mine = x => shown.has(x.student_id);
+  T.asg = as.data.filter(mine); T.attempts = at.data.filter(mine); T.notes = nt.data;
   if (!light) {
-    T.students = st.data; T.units = un.data; T.questions = qs.data; T.fullLoaded = true;
+    T.units = un.data; T.questions = qs.data; T.fullLoaded = true;
     T.covers = Object.fromEntries(((cv && cv.data) || []).map(r => [r.school_book, r.cover]));   // 표 없으면 빈 값
     T.bookStu = (bs && bs.data && bs.data.value) || {};   // 교재별로 원장님이 넣어 둔 학생
     T.kinds = (kd && kd.data && kd.data.value) || {};   // 교재별 분류(내신대비/일반교재)
@@ -117,22 +123,28 @@ function drawTeacher() {
   shell(`<div class="tshell"><nav class="side noprint">${TABS.map(([k, n]) => `<button class="tab ${T.tab === k ? 'on' : ''}" data-t="${k}">${tabIcon(k)}<span class="tn">${n}</span>${k === 'review' ? reviewBadge() : ''}</button>`).join('')}</nav><div id="tb" class="tmain"></div></div>`,
     `<button class="btn small noprint" id="btnPv" title="학생 화면을 직접 체험해 봐요">👀 학생 체험</button> <span class="live noprint"><i class="dot ${T.live ? 'on' : 'off'}" id="liveDot"></i><span id="liveTxt">${T.live ? '실시간 연결' : '연결 안 됨 · 30초마다 갱신'}</span></span>`);
   const w = $('#main'); if (w) w.classList.add('wide');
+  if (T.pvOnly && w) {
+    w.insertAdjacentHTML('beforebegin', `<div class="noprint" id="pvOnlyBar" style="background:#fff3cd;border-bottom:2px solid #f0b429;padding:8px 12px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;font-size:14px"><span>👀 <b>체험용 계정에 배정하는 중</b> · 진짜 학생은 잠시 숨겨져 있어요</span><button class="btn small" id="pvOnlyEnd">← 원래 화면으로</button></div>`);
+    $('#pvOnlyEnd').onclick = () => pvMode(false);
+  }
   const pvb = $('#btnPv'); if (pvb) pvb.onclick = pvPick;
   document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { T.tab = b.dataset.t; drawTeacher(); });
   renderTab();
 }
 /* 학생 체험: 학생을 골라 그 학생 화면으로 들어가요. 끝나면 위쪽 노란 줄의 「교사관리로 돌아가기」를 눌러요 */
 function pvPick() {
-  const list = (T.students || []).slice().sort((x, y) => (/^가상/.test(y.name || '') ? 1 : 0) - (/^가상/.test(x.name || '') ? 1 : 0));
+  const list = (T.allStu || []).slice().sort((x, y) => isPvStu(y) - isPvStu(x));
   if (!list.length) return toast('학생이 아직 없어요');
   const m = modal(`<h2>👀 학생 체험</h2>
     <p>고른 학생의 화면으로 바뀌어요. 끝나면 위쪽 노란 줄의 <b>교사관리로 돌아가기</b>를 누르면 돼요. (다시 로그인할 필요 없어요)</p>
     <label>체험할 학생</label><select id="pvs">${list.map(s => `<option value="${s.id}">${esc(s.name)}${s.grade ? ' · ' + esc(s.grade) : ''}</option>`).join('')}</select>
     <p class="tiny" id="pvw" style="margin-top:8px"></p>
-    <div class="row" style="margin-top:14px"><button class="btn" id="pvgo">체험 시작</button><button class="btn ghost" id="pvno">취소</button></div>`);
-  const warn = () => { const s = T.sById[$('#pvs').value]; $('#pvw').innerHTML = s && /^가상/.test(s.name || '') ? '체험용 가상 학생이라 마음껏 풀어 봐도 돼요.' : '⚠ 진짜 학생 계정이에요. 문제를 풀면 그 학생의 학습 기록에 저장돼요. 둘러보기만 하세요.'; };
+    <div class="row" style="margin-top:14px"><button class="btn" id="pvgo">체험 시작</button><button class="btn ghost" id="pvasg">체험할 학습 배정하기</button><button class="btn ghost" id="pvno">취소</button></div>`);
+  const picked = () => list.find(s => s.id === $('#pvs').value);
+  const warn = () => { const pv = isPvStu(picked()); $('#pvasg').style.display = pv ? '' : 'none'; $('#pvw').innerHTML = pv ? '체험용 계정이라 마음껏 풀어 봐도 돼요. 학생 수와 기록에 들어가지 않아요.' : '⚠ 진짜 학생 계정이에요. 문제를 풀면 그 학생의 학습 기록에 저장돼요. 둘러보기만 하세요.'; };
   $('#pvs').onchange = warn; warn();
   $('#pvno').onclick = () => m.remove();
+  $('#pvasg').onclick = () => { const id = picked().id; m.remove(); pvMode(true, id); };
   $('#pvgo').onclick = async () => {
     const btn = $('#pvgo'); btn.disabled = true;
     try {
@@ -145,6 +157,17 @@ function pvPick() {
       location.reload();
     } catch (e) { toast(e.message || String(e), 5000); btn.disabled = false; }
   };
+}
+/* 체험용 계정만 보는 화면을 켜고 꺼요 */
+async function pvMode(on, sid) {
+  T.pvOnly = on;
+  if (typeof VT !== 'undefined') VT.loaded = false;
+  if (typeof PT !== 'undefined') PT.loaded = false;
+  if (typeof STU !== 'undefined') STU.loaded = false;
+  T.stuSid = T.view = null; T.gwan = ''; T.tab = on ? 'students' : 'today';
+  try { await loadTeacher(true); } catch (e) { toast(errText(e), 4000); }
+  drawTeacher();
+  if (on && sid) stuOpen(sid);
 }
 function reviewBadge() { const n = T.attempts.filter(a => a.status === 'needs_review').length; return n ? ` <span class="badge bad">${n}</span>` : ''; }
 function renderTab() {
@@ -512,7 +535,7 @@ function naesinMatrix(approvedN, mode) {
   const books = [...new Set(T.units.map(u => u.school_book || '교재 미정'))].filter(b => bookKind(b) === mode).sort((x, y) => bookRank(x) - bookRank(y) || x.localeCompare(y, 'ko'));
   const M = (T.mx = T.mx || {})[mode] = (T.mx || {})[mode] || { book: null, lesson: null, sel: new Set(), all: false };
   if (!books.includes(M.book)) { M.book = null; M.lesson = null; }
-  const membersOf = b => new Set([...((T.bookStu || {})[b] || []), ...T.asg.filter(a => { const u = T.uById[a.unit_id]; return u && (u.school_book || '교재 미정') === b; }).map(a => a.student_id)]);
+  const membersOf = b => new Set([...((T.bookStu || {})[b] || []).filter(id => T.sById[id]), ...T.asg.filter(a => { const u = T.uById[a.unit_id]; return u && (u.school_book || '교재 미정') === b; }).map(a => a.student_id)]);
   const had = new Set(T.asg.map(a => a.student_id + '|' + a.unit_id));
   const draw = () => {
     const mem = M.book ? membersOf(M.book) : new Set();

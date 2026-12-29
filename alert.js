@@ -33,6 +33,7 @@ let _lastDing = 0;
 /* 실시간으로 새 답안이 들어올 때 teacher.js 가 불러요 */
 function alertOnReview(row) {
   if (!row || row.status !== 'needs_review') return;
+  if ((T.allStu || []).some(s => s.id === row.student_id && isPvStu(s))) return;   // 원장님 체험용 계정은 알리지 않아요
   if (T.autoFinal && !row.appeal_at) return;       // AI가 바로 채점하는 중이면 새 답안 소리는 생략(이의제기만 알려요)
   if (Date.now() - _lastDing < 4000) return;
   _lastDing = Date.now();

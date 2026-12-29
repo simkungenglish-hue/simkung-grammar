@@ -3,7 +3,8 @@
    화면은 naesin-study.js 가 그려요. */
 'use strict';
 window.NS_PACKS = window.NS_PACKS || [];
-NS_PACKS.push({ id: 'mirae-m2-1', book: '미래엔(문영인)', grade: '중2', lesson: '1과', title: '고민을 나누고 조언하기', passage: 'The Worry Box · 고민 상자', make(E) {
+NS_PACKS.push({ id: 'mirae-m2-1', book: '미래엔(문영인)', grade: '중2', lesson: '1과', title: '고민을 나누고 조언하기', passage: 'The Worry Box · 고민 상자',
+  book_dir: 'naesin-book/m2-mirae1/', book_parts: [['어휘', 2, 7], ['교과서 본문 정리', 8, 11], ['지문 읽기', 12, 16], ['문법과 빈칸 완성', 17, 20]], make(E) {
 const { shuf, mc, ox, ty, or, first, wr, vList, memo, pairs, quiz, talk, read, blank, gram, pick, fix } = E;
 const W = [
 ['대화문 어휘',2,`look worried|걱정스러워 보이다|look + 형용사

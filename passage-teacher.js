@@ -15,7 +15,7 @@ async function loadPT() {
     vFetchAll(() => sb.from('passage_progress').select('student_id,passage_id,step,score,total').order('student_id').order('passage_id').order('step')),
     sb.rpc('passage_teacher_overview')
   ]);
-  PT.passages = p.data || []; PT.sents = s; PT.asg = a; PT.prog = g; PT.ov = ov.error ? { students: [], weak: [] } : ov.data;
+  PT.passages = p.data || []; PT.sents = s; PT.asg = a.filter(x => T.sById[x.student_id]); PT.prog = g; PT.ov = ov.error ? { students: [], weak: [] } : ov.data;
   PT.loaded = true; PT.at = new Date();
 }
 const ptPas = id => PT.passages.find(p => p.id === id);

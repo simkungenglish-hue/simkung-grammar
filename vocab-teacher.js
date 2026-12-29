@@ -18,7 +18,7 @@ async function loadVT() {
     vFetchAll(() => sb.from('vocab_unit_status').select('*').order('student_id').order('unit_id')),
     sb.rpc('vocab_teacher_overview')
   ]);
-  VT.books = b.data || []; VT.units = un; VT.items = it; VT.asg = as; VT.ustat = us;
+  VT.books = b.data || []; VT.units = un; VT.items = it; VT.asg = as.filter(a => T.sById[a.student_id]); VT.ustat = us;
   VT.ov = ov.error ? { students: [], weak: [] } : ov.data;
   VT.loaded = true; VT.at = new Date();
   vtLive();

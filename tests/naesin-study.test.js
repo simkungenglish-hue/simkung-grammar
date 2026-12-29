@@ -25,8 +25,16 @@ test('하: 영어를 쓰는 문제가 하나도 없다', () => {
 });
 test('원장님 화면의 단계 이름은 학생 화면 단계와 같고 겹치지 않는다', () => {
   for (const l of ['lo', 'mid', 'hi']) {
-    const a = [...run(`nsSteps(NS_PACKS[0], '${l}')`)]; assert.deepStrictEqual(a, [...steps(l).map(s => s.n)]); assert.strictEqual(new Set(a).size, a.length);
+    const a = [...run(`nsSteps(NS_PACKS[0], '${l}', [{ school_book: '미래엔(문영인) 중2', lesson: 1, title: '1과 본문' }, { school_book: '미래엔(문영인) 중2', lesson: 2, title: '2과 본문' }])`)];
+    assert.strictEqual(a[0], '영상/1과 본문'); assert.ok(a[1].startsWith('워크북/'));   // 같은 과 영상만, 영상 → 워크북 → 온라인 순서
+    assert.deepStrictEqual(a.filter(k => !/^(영상|워크북)\//.test(k)), [...steps(l).map(s => s.n)]); assert.strictEqual(new Set(a).size, a.length);
     assert.ok(a.every(k => k.length <= 60));
+  }
+});
+test('워크북 쪽마다 그림이 있고 인쇄용 파일이 있다', () => {
+  for (const p of JSON.parse(run('JSON.stringify(NS_PACKS)'))) {
+    const dir = path.join(__dirname, '..', p.book_dir); assert.ok(fs.existsSync(dir + 'book.pdf'));
+    for (const [, a, b] of p.book_parts) for (let i = a; i <= b; i++) assert.ok(fs.statSync(dir + String(i).padStart(2, '0') + '.webp').size > 3000);
   }
 });
 test('읽어 주는 단어·대화·본문마다 음원 파일이 있다', () => {
