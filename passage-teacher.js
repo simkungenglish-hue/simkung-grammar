@@ -347,7 +347,7 @@ function ptPrint() {
       return `<div class="q">${n}<div class="b"><div class="en">${esc(s.en)}</div><div class="ko">${esc(s.alt_note || '바꿔 쓰세요')}</div><div class="wl"></div></div></div>`;
     };
     const a = (s, i) => `<div class="a"><span class="n">${i + 1}</span>${kind === 'role' ? chunkRow(s) + `<div>${s.pattern ? s.pattern + '형식' : '-'} · ${esc(s.ko)}</div>` : kind === 'blank' ? esc(s.blanks[0]) : kind === 'convert' ? esc(s.alt) : esc(s.en)}</div>`;
-    const head = `<div class="hd"><div><b>스텔라의 심쿵영어</b> · 내신대비 본문 · ${kinds[kind]}</div><div>이름 <span class="nm"></span> 날짜 <span class="nm"></span></div></div><h1>${esc(p.title)} <small>${esc(ptLabel(p))}</small></h1>
+    const head = `<div class="hd"><div><b>스텔라의 심쿵영어</b> · 내신대비 본문 · ${kinds[kind]}</div><div>날짜 <span class="nm"></span> 이름 <span class="nm"></span>${kind === 'key' ? '' : ' 점수 <span class="nm"></span>'}</div></div><h1>${esc(p.title)} <small>${esc(ptLabel(p))}</small></h1>
       ${kind === 'role' ? '<div class="lg">S 주어 · V 동사 · O 목적어(I.O 간접 · D.O 직접) · C 보어(O.C 목적격보어) · M 수식어는 ( ) 로 묶어요</div>' : ''}`;
     const body = head + `<div class="qs ${kind === 'blank' ? 'two' : ''}">${ss.map(q).join('')}</div>` + ($('#qa').checked && kind !== 'key' ? `<div class="pb"></div><div class="hd"><div><b>정답</b> · ${esc(p.title)} · ${kinds[kind]}</div></div><div class="qs ans">${ss.map(a).join('')}</div>` : '');
     vtOpenPrint(p.title + ' ' + kinds[kind], body, `

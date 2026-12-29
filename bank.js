@@ -297,7 +297,7 @@ function bkHtml(p, what) {
       : `${q.h && q.lv === 'mid' && !q.qid ? `<div class="k">힌트: ${esc(q.h)}</div>` : ''}<div class="ln ${bkKd(q) === 'sa' ? 'sh' : ''}"></div>`;
     return `${part(q, i)}${box}<div class="c"><div class="t"><span class="n">${n}</span><div>${say}${bkText(q.q.replace(/\n\n/g, '\n')).replace(/<br>|$/, m => pt + m)}</div></div>${body}</div>`; };
   const ans = q => q.k === 'mc' ? (/^[①-⑤]/.test(q.a[0]) ? bkText(q.a[0]) : `${BK_NO[q.c.indexOf(q.a[0])]} ${bkText(q.a[0])}`) : q.col ? q.t.map((_, j) => `(${BK_ABC[q.m.indexOf(j)]})`).join(' – ') : bkText(q.a[0]) + (q.k === 'ty' && q.a.length > 1 ? ` <small>인정: ${q.a.slice(1).map(esc).join(' / ')}</small>` : '');
-  const a = hd('확인 문제', `이름 <span class="nm"></span> 날짜 <span class="nm"></span> 점수 <span class="nm"></span> / ${exam ? 100 : Q.length}`) + `<div class="cols">${Q.map(show).join('')}</div>`;
+  const a = hd('확인 문제', `날짜 <span class="nm"></span> 이름 <span class="nm"></span> 점수 <span class="nm"></span> / ${exam ? 100 : Q.length}`) + `<div class="cols">${Q.map(show).join('')}</div>`;
   const b = hd('정답과 해설', `모두 ${Q.length}문제 · 만든 날 ${esc(fmtDT(p.created_at))}`) + `<div class="cols">${Q.map((q, i) => `${part(q, i)}<div class="a"><span class="n">${i + 1}</span><b>${ans(q)}</b> <small>${esc(q.ar)} · ${{ lo: '하', mid: '중', hi: '상' }[q.lv]}${q.pt ? ` · ${q.pt}점` : ''}</small>${q.e ? `<div class="k">${bkText(q.e)}</div>` : ''}</div>`).join('')}</div>`;
   return what === 'q' ? a : what === 'a' ? b : a + '<div class="pb"></div>' + b;
 }

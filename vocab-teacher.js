@@ -711,7 +711,7 @@ function vtPrintSheet({ title, items, kind, key, name }) {
     const d = dirOf(i);
     return `<div class="a"><span class="n">${i + 1}</span>${esc(kind === 'phrase' || kind === 'dict' ? it.word : d === 'en' ? it.word + (it.alt_answers && it.alt_answers.length ? ' / ' + it.alt_answers.join(' / ') : '') : it.meaning)}</div>`;
   };
-  const head = `<div class="hd"><div><b>스텔라의 심쿵영어</b> · ${esc(kindName)}</div><div>이름 <span class="nm">${name ? esc(name) : ''}</span> 날짜 <span class="dt"></span> 점수 <span class="sc"></span> / ${items.length}</div></div><h1>${esc(title)}</h1>`;
+  const head = `<div class="hd"><div><b>스텔라의 심쿵영어</b> · ${esc(kindName)}</div><div>날짜 <span class="dt"></span> 이름 <span class="nm">${name ? esc(name) : ''}</span> 점수 <span class="sc"></span> / ${items.length}</div></div><h1>${esc(title)}</h1>`;
   const body = `${head}<div class="cols ${kind === 'list' ? 'list' : ''}">${items.map(q).join('')}</div>
     ${key && kind !== 'list' ? `<div class="pb"></div><div class="hd"><div><b>${kind === 'dict' ? '불러 줄 단어 · 정답' : '정답'}</b> · ${esc(title)}</div></div><div class="cols ans">${items.map(a).join('')}</div>` : ''}`;
   vtOpenPrint(title, body, `

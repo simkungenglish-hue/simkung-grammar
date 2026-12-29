@@ -65,7 +65,7 @@ function vpHtml(p, what) {
       return `<div class="q"><span class="n">${no}</span><span class="p">${esc(q.q)}${q.h ? ` <small>(${esc(q.h)})</small>` : ''}</span><span class="line"></span></div>`; }).join('')}</div>`; }).join('');
   let k = 0;
   const key = VP_TYPES.map(([t, name]) => { const L = Q.filter(q => q.t === t); return L.length ? `<h2>${esc(name)}</h2><div class="cols ans">${L.map(q => `<div class="a"><span class="n">${++k}</span>${q.c ? VP_NO[q.n] + ' ' : ''}${esc(q.a)}${t === 'en' || t === 'blank' ? '' : ` <small>${esc(t === 'cen' ? q.q : q.w)}</small>`}</div>`).join('')}</div>` : ''; }).join('');
-  const a = hd('어휘 시험', `이름 <span class="nm"></span> 날짜 <span class="nm"></span> 점수 <span class="nm"></span> / ${Q.length}`) + secs, b = hd('정답지', `모두 ${Q.length}문제 · 만든 날 ${esc(fmtDT(p.created_at))}`) + key;
+  const a = hd('어휘 시험', `날짜 <span class="nm"></span> 이름 <span class="nm"></span> 점수 <span class="nm"></span> / ${Q.length}`) + secs, b = hd('정답지', `모두 ${Q.length}문제 · 만든 날 ${esc(fmtDT(p.created_at))}`) + key;
   return what === 'q' ? a : what === 'a' ? b : a + '<div class="pb"></div>' + b;
 }
 const VP_CSS = `.hd{display:flex;justify-content:space-between;align-items:flex-end;font-size:9.5pt;border-bottom:1.5px solid #d4544b;padding-bottom:3px;gap:10px}.nm{display:inline-block;min-width:62px;border-bottom:1px solid #999;margin-right:6px}
