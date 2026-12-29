@@ -26,15 +26,22 @@ test('하: 영어를 쓰는 문제가 하나도 없다', () => {
 test('원장님 화면의 단계 이름은 학생 화면 단계와 같고 겹치지 않는다', () => {
   for (const l of ['lo', 'mid', 'hi']) {
     const a = [...run(`nsSteps(NS_PACKS[0], '${l}', [{ school_book: '미래엔(문영인) 중2', lesson: 1, title: '1과 본문' }, { school_book: '미래엔(문영인) 중2', lesson: 2, title: '2과 본문' }])`)];
-    assert.strictEqual(a[0], '영상/1과 본문'); assert.ok(a[1].startsWith('워크북/'));   // 같은 과 영상만, 영상 → 워크북 → 온라인 순서
-    assert.deepStrictEqual(a.filter(k => !/^(영상|워크북)\//.test(k)), [...steps(l).map(s => s.n)]); assert.strictEqual(new Set(a).size, a.length);
+    assert.strictEqual(a[0], '영상/1과 본문'); assert.deepStrictEqual([...new Set(a.map(k => k.split('/')[0]))], ['영상', '어휘', '워크북 어휘', '대화문', '워크북 대화문', '문법', '워크북 문법', '본문', '워크북 본문']);   // 같은 과 영상만
+    assert.deepStrictEqual(a.filter(k => !/^(영상|워크북)/.test(k)).sort(), [...steps(l).map(s => s.n)].sort()); assert.strictEqual(new Set(a).size, a.length);
     assert.ok(a.every(k => k.length <= 60));
   }
+});
+test('학생마다 정한 순서를 따르고, 나중에 생긴 영상은 맨 앞에 온다', () => {
+  const o = v => [...run(`nsStages(NS_PACKS[0], 'mid', ${v}, ['본문', '워크북 본문', '어휘', '워크북 어휘', '대화문', '워크북 대화문', '문법', '워크북 문법']).map(s => s.t)`)];
+  assert.strictEqual(o('[]')[0], '본문'); assert.strictEqual(o('[]').length, 8);
+  assert.deepStrictEqual(o("[{ school_book: '미래엔(문영인) 중2', lesson: 1, title: 'x' }]").slice(0, 2), ['영상', '본문']);
+  assert.strictEqual(run('nsPages([3, 4, 5, 7])'), '3~5·7쪽');
 });
 test('워크북 쪽마다 그림이 있고 인쇄용 파일이 있다', () => {
   for (const p of JSON.parse(run('JSON.stringify(NS_PACKS)'))) {
     const dir = path.join(__dirname, '..', p.book_dir); assert.ok(fs.existsSync(dir + 'book.pdf'));
-    for (const [, a, b] of p.book_parts) for (let i = a; i <= b; i++) assert.ok(fs.statSync(dir + String(i).padStart(2, '0') + '.webp').size > 3000);
+    const all = Object.values(p.book_parts).flat(); assert.strictEqual(new Set(all).size, all.length);   // 같은 쪽이 두 번 나오지 않게
+    for (const i of all) assert.ok(fs.statSync(dir + String(i).padStart(2, '0') + '.webp').size > 3000);
   }
 });
 test('읽어 주는 단어·대화·본문마다 음원 파일이 있다', () => {
