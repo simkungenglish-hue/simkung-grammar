@@ -43,6 +43,7 @@ async function loadTeacher(light) {
   if (!light) T.allStu = st.data;
   T.students = T.allStu.filter(s => isPvStu(s) === !!T.pvOnly);
   const shown = new Set(T.students.map(s => s.id)), mine = x => shown.has(x.student_id);
+  try { const us = await fetchAll(() => sb.from('unit_steps').select('*').order('student_id').order('unit_id'), 'step'); T.usteps = us.error ? [] : (us.data || []); } catch (e) { T.usteps = []; }
   T.asg = as.data.filter(mine); T.attempts = at.data.filter(mine); T.notes = nt.data;
   if (!light) {
     T.units = un.data; T.questions = qs.data; T.fullLoaded = true;

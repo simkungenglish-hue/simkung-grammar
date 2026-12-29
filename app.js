@@ -205,6 +205,8 @@ async function loadStudent() {
   try { const cr = await S.sb.from('book_covers').select('school_book,cover'); window.CVR = Object.fromEntries(((cr && cr.data) || []).map(r => [r.school_book, r.cover])); } catch (e) { window.CVR = {}; }
   try { const uv = await S.sb.from('unit_videos').select('id,unit_id,yt_id,title,len_sec,chapters,ord,school_book,lesson,no,start_sec,serse_sec').order('ord'); ST.videos = uv.error ? [] : (uv.data || []); } catch (e) { ST.videos = []; }
   try { const lv = await S.sb.from('lec_videos').select('id,yt_id'); ST.lecIds = Object.fromEntries(((lv && lv.data) || []).map(x => [x.yt_id, x.id])); } catch (e) { ST.lecIds = {}; }
+  try { const us = await S.sb.from('unit_steps').select('unit_id,step').eq('student_id', u); ST.usteps = us.error ? [] : (us.data || []); } catch (e) { ST.usteps = []; }
+  try { const lp = await S.sb.from('lec_progress').select('video_id').eq('student_id', u).eq('completed', true); ST.lecDone = lp.error ? [] : (lp.data || []).map(x => x.video_id); } catch (e) { ST.lecDone = []; }
   ST.attempts = ST.allAttempts.filter(x => (x.round || 1) === (cr[x.assignment_id] || 1));
 }
 /* ---------- 학습 시간 재기 (화면을 보고 만지는 동안만. 3분 이상 가만히 있거나 다른 화면을 보면 그 시간은 빼요) ---------- */
@@ -419,7 +421,7 @@ async function vidFlush(done) {
   if (add <= 0 && !done && VID.viewSent) return;
   try { await S.sb.rpc('lec_log', { p_video: VID.lecId, p_add: add, p_pos: pos, p_done: null, p_memo: null, p_view: !VID.viewSent }); VID.viewSent = true; } catch (e) { /* 기록은 실패해도 영상은 계속 봐요 */ }
 }
-function vidStop() { clearInterval(VID.timer); VID.timer = null; vidFlush(); if (VID.player && VID.player.destroy) { try { VID.player.destroy(); } catch (e) {} } VID.player = null; }
+function vidStop() { clearInterval(VID.timer); clearInterval(VID.wait); VID.timer = null; vidFlush(); if (VID.player && VID.player.destroy) { try { VID.player.destroy(); } catch (e) {} } VID.player = null; }
 async function videoView(vid, back, at) {
   const v = (ST.videos || []).find(x => x.id === vid); if (!v) return studentHome();
   vidStop();
@@ -430,9 +432,12 @@ async function videoView(vid, back, at) {
     <div style="position:relative;width:100%;aspect-ratio:16/9;margin-top:10px;border-radius:12px;overflow:hidden;background:#000"><div id="ytbox" style="position:absolute;inset:0"></div></div>
     <p class="tiny" style="margin-top:8px">처음엔 끝까지 쭉 보고, 퀴즈가 나오면 멈추고 먼저 풀어 보세요. 마지막 '한눈에 정리'는 노트에 옮겨 적어요.</p>
     ${ch ? `<h3 style="margin-top:12px">▶ 바로가기</h3><div>${ch}</div>` : ''}
+    <div id="usbar" style="margin-top:12px"></div>
     <p style="margin-top:12px"><a class="btn small ghost" href="https://www.youtube.com/watch?v=${esc(v.yt_id)}" target="_blank" rel="noopener">유튜브 앱에서 보기</a></p></div>`);
   const home = () => { vidStop(); back === 'lib' ? libView() : back === 'gr' ? naesinGrammar() : back === 'nr' ? naesinKind('reading') : back === 'nd' ? naesinKind('dialog') : /^u/.test(back) ? unitView(back.slice(1)) : studentHome(); };
   $('#back').onclick = e => { e.preventDefault(); home(); };
+  const tick = usVideoBar(v), box = $('#ytbox');
+  if (tick) VID.wait = setInterval(() => { if (!box.isConnected || VID.player) return clearInterval(VID.wait); tick(null); }, 1000);
   await loadYT();
   if (!document.getElementById('ytbox')) return;
   VID.player = new YT.Player('ytbox', { width: '100%', height: '100%', videoId: v.yt_id, playerVars: Object.assign({ rel: 0, playsinline: 1, modestbranding: 1 }, at ? { start: Math.floor(at), autoplay: 1 } : {}),
@@ -440,9 +445,10 @@ async function videoView(vid, back, at) {
   document.querySelectorAll('[data-sk]').forEach(b => b.onclick = () => { if (VID.player && VID.player.seekTo) { VID.player.seekTo(+b.dataset.sk, true); VID.player.playVideo(); VID.last = +b.dataset.sk; window.scrollTo({ top: 0, behavior: 'smooth' }); } });
   VID.timer = setInterval(() => {
     if (!document.getElementById('ytbox') && !document.querySelector('iframe[id="ytbox"]')) { vidStop(); return; }
-    const p = VID.player; if (!p || !p.getPlayerState) return;
+    const p = VID.player; if (!p || !p.getPlayerState) { if (tick) tick(null); return; }
     const st = p.getPlayerState(), pos = p.getCurrentTime ? p.getCurrentTime() : 0;
     if (st === 1) { if (VID.last != null) { const dt = pos - VID.last; if (dt > 0 && dt < 4) VID.acc += dt; } if (!VID.viewSent) vidFlush(); if (VID.acc >= 15) vidFlush(); }
+    if (tick) tick(pos, st === 1 && VID.last != null && pos - VID.last > 0 && pos - VID.last < 4);
     VID.last = pos;
   }, 1000);
 }
@@ -475,9 +481,10 @@ async function deckView(deckId, i, back) {
 function unitView(asgId) {
   const a = ST.asg.find(x => x.id === asgId); if (!a) return studentHome();
   const cs = ST.concepts.filter(c => c.unit_id === a.unit_id);
+  const hasV = usVids(a).length > 0, vOk = usVideoDone(a), oOk = usOnlineDone(a), bk = usBook(a), no = i => '①②③'[i - (hasV ? 0 : 1)], lk = vOk ? '' : 'disabled';
   const rows = STAGES.map(([k, n]) => {
     const qs = stageQs(a, k); if (!qs.length) return '';
-    const sm = stageSummary(a, k), open = stageUnlocked(a, k);
+    const sm = stageSummary(a, k), open = vOk && stageUnlocked(a, k);
     let badge = '<span class="badge gray">시작 전</span>';
     if (sm.finished) badge = sm.waiting ? '<span class="badge warn">원장님 확인 중</span>' : sm.passed ? `<span class="badge ok">통과 ${sm.pct}%</span>` : `<span class="badge bad">${sm.pct}% · 오답 복습 필요</span>`;
     else if (sm.done) badge = `<span class="badge">진행 중 ${sm.done}/${sm.total}</span>`;
@@ -485,10 +492,13 @@ function unitView(asgId) {
       <button class="btn small ${sm.finished ? 'ghost' : ''}" data-s="${k}" ${open ? '' : 'disabled'}>${open ? (sm.finished ? '다시 보기' : sm.done ? '이어서' : '시작') : '잠김'}</button></div>`;
   }).join('');
   shell(`<p><a href="#" id="back">← 처음으로</a></p><h1>${esc(a.units.title)}${(a.current_round || 1) > 1 ? ` <span class="badge">${a.current_round}회차</span>` : ''}</h1>
-    ${vidBox(a.unit_id, 'u' + asgId, false)}${ST.decks.some(d => d.unit_id === a.unit_id) ? `<div class="card soft"><h3>🎞️ 개념 수업</h3><p class="muted">선생님 수업 화면으로 먼저 이해해요.</p>${ST.decks.filter(d => d.unit_id === a.unit_id).map(d => `<button class="btn small ghost" style="margin:4px 6px 0 0" data-deck="${d.id}">${esc(d.title.replace(/^\d과 /, ''))}</button>`).join('')}</div>` : ''}
-    <div class="card soft"><h3>① 먼저 개념을 읽어요</h3><p class="muted">개념 화면 ${cs.length}장이에요. 하나씩 천천히 읽고 문제로 넘어가요.</p><button class="btn" id="cv">개념 보기</button></div>
-    <div class="card"><h3>② 단계별 문제</h3><div class="stage-list">${rows || '<p class="muted">아직 공개된 문제가 없어요. 원장님 검수 후에 나타나요.</p>'}</div>
-    <p class="tiny" style="margin-top:10px">단계마다 ${cfgOf(a).pass_pct}% 이상 맞히면 통과예요. 틀리면 힌트와 해설을 보고 다시 풀 수 있어요.</p></div>`);
+    ${hasV ? `<h2 style="margin:18px 0 8px">${no(0)} 영상 보기 ${vOk ? '<span class="badge ok">완료</span>' : '<span class="badge">지금 할 차례</span>'}</h2>` : ''}${vidBox(a.unit_id, 'u' + asgId, false)}
+    <h2 style="margin:18px 0 8px">${no(1)} 온라인 학습 ${oOk ? '<span class="badge ok">완료</span>' : vOk ? '<span class="badge">지금 할 차례</span>' : '<span class="badge gray">🔒 영상을 먼저 봐요</span>'}</h2>${ST.decks.some(d => d.unit_id === a.unit_id) ? `<div class="card soft"><h3>🎞️ 개념 수업</h3><p class="muted">선생님 수업 화면으로 먼저 이해해요.</p>${ST.decks.filter(d => d.unit_id === a.unit_id).map(d => `<button class="btn small ghost" ${lk} style="margin:4px 6px 0 0" data-deck="${d.id}">${esc(d.title.replace(/^\d과 /, ''))}</button>`).join('')}</div>` : ''}
+    <div class="card soft"><h3>먼저 개념을 읽어요</h3><p class="muted">개념 화면 ${cs.length}장이에요. 하나씩 천천히 읽고 문제로 넘어가요.</p><button class="btn" id="cv" ${lk}>개념 보기</button></div>
+    <div class="card"><h3>단계별 문제</h3><div class="stage-list">${rows || '<p class="muted">아직 공개된 문제가 없어요. 원장님 검수 후에 나타나요.</p>'}</div>
+    <p class="tiny" style="margin-top:10px">단계마다 ${cfgOf(a).pass_pct}% 이상 맞히면 통과예요. 틀리면 힌트와 해설을 보고 다시 풀 수 있어요.</p></div>
+    ${bk ? `<h2 style="margin:18px 0 8px">${no(2)} 워크북 ${usBookDone(a) ? '<span class="badge ok">완료</span>' : oOk ? '<span class="badge">지금 할 차례</span>' : '<span class="badge gray">🔒 문제를 모두 풀면 열려요</span>'}</h2><div class="card"><p class="muted">워크북을 다 푼 다음에 눌러 주세요.</p>${usBookDone(a) ? '' : `<button class="btn" id="ubk" ${oOk ? '' : 'disabled'}>워크북 학습 완료</button>`}</div>` : ''}`);
+  if ($('#ubk')) $('#ubk').onclick = () => usBookPress(a);
   $('#back').onclick = e => { e.preventDefault(); studentHome(); };
   $('#cv').onclick = () => conceptView(asgId, 0);
   document.querySelectorAll('[data-s]').forEach(b => b.onclick = () => startStage(asgId, b.dataset.s));

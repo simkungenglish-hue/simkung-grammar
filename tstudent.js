@@ -50,7 +50,7 @@ const stuMin = sec => { const m = Math.round((sec || 0) / 60); return m <= 0 ? (
   .gu{padding:9px 4px;border-top:1px dashed #e2e8f0}.gu:first-child{border-top:0}
   .gu-h{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:flex-start}
   .gu-t b{font-size:14.5px}.gu.fin .gu-t b::after{content:" ✓";color:#059669}
-  .gu-b{display:flex;gap:4px}.gu-b .btn.small{padding:3px 9px;font-size:12px}
+  .gu-b{display:flex;gap:4px}.gu-b{flex-wrap:wrap}.gu-b .btn{white-space:nowrap}.gu-b .btn.small{padding:3px 9px;font-size:12px}
   .gu .spills{margin:5px 0 0}
   .stu-a{margin-bottom:10px}
   .stu-a h3{margin:0}
@@ -273,8 +273,8 @@ function stuView(sid) {
     const pcts = stg.filter(x => x.sm.finished && x.sm.pct != null).map(x => x.sm.pct);
     const html = `<div class="gu ${fin ? 'fin' : started ? 'ing' : ''}"><div class="gu-h"><div class="gu-t"><b>${u.lesson ? esc(u.lesson) + ' · ' : ''}${esc(u.title)}</b>${roundBadge(a)}
         <div class="tiny">${a.due_date ? '마감 ' + esc(a.due_date) + ' · ' : ''}${stageLabel(a)} · 풀이 ${mine.length}번 · ${timeSum(mine).n ? fmtDur(timeSum(mine).sec) : '시간 -'}${last ? ' · 마지막 ' + fmtDT(last.submitted_at) : ''}</div></div>
-        <div class="gu-b">${man ? `<button class="btn small ghost" data-gdone="${a.id}" data-undo="1" style="color:#b45309">완료 취소</button>` : `<button class="btn small" data-gdone="${a.id}" style="background:#16a34a;border-color:#16a34a;color:#fff">완료</button>`}<button class="btn small ghost" data-gstg="${a.id}">단계</button><button class="btn small ghost" data-grl="${a.id}">다시</button><button class="btn small ghost" data-ged="${a.id}">수정</button><button class="btn small ghost" data-gdel="${a.id}" style="color:#dc2626">삭제</button></div></div>
-      <div class="spills">${man ? `<span class="spill done">✅ 완료 처리 <small>${esc(String((a.settings || {}).manual_done_at || '').slice(0, 10))}</small></span>` : ''}${pills || '<span class="tiny">공개된 문제가 아직 없어요</span>'}</div></div>`;
+        <div class="gu-b">${man ? `<button class="btn small ghost" data-gdone="${a.id}" data-undo="1" style="color:#b45309">완료 취소</button>` : `<button class="btn small" data-gdone="${a.id}" style="background:#16a34a;border-color:#16a34a;color:#fff">완료</button>`}${usBook({ units: u }) ? `<button class="btn small ghost" data-gbook="${a.id}">${usT(sid, a.unit_id, 'book') ? '워크북 완료 취소' : '워크북 완료'}</button>` : ''}<button class="btn small ghost" data-gstg="${a.id}">단계</button><button class="btn small ghost" data-grl="${a.id}">다시</button><button class="btn small ghost" data-ged="${a.id}">수정</button><button class="btn small ghost" data-gdel="${a.id}" style="color:#dc2626">삭제</button></div></div>
+      <div class="spills">${man ? `<span class="spill done">✅ 완료 처리 <small>${esc(String((a.settings || {}).manual_done_at || '').slice(0, 10))}</small></span>` : ''}${usT(sid, a.unit_id, 'video') ? '<span class="spill done">✓ 영상</span>' : ''}${pills || '<span class="tiny">공개된 문제가 아직 없어요</span>'}${usT(sid, a.unit_id, 'book') ? '<span class="spill done">✓ 워크북</span>' : ''}</div></div>`;
     return { a, u, html, fin, started, pcts, n: mine.length, sec: timeSum(mine).sec || 0 };
   };
   const gAll = asgsAll.map(gCard).filter(Boolean);
@@ -462,6 +462,7 @@ function stuBind(sid) {
     if (error) return toast(errText(error), 4000);
     a.settings = settings; toast(undo ? '완료를 취소했어요' : '완료 처리했어요 · 다음 단원으로 넘어가요'); stuView(a.student_id);
   });
+  document.querySelectorAll('[data-gbook]').forEach(b => b.onclick = () => usTeacherBook(T.asg.find(x => x.id === b.dataset.gbook)));
   document.querySelectorAll('[data-gstg]').forEach(b => b.onclick = () => stageModal(b.dataset.gstg));
   document.querySelectorAll('[data-grl]').forEach(b => b.onclick = () => relearnModal(b.dataset.grl));
   document.querySelectorAll('[data-ged]').forEach(b => b.onclick = () => asgEdit(b.dataset.ged));

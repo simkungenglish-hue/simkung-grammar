@@ -10,7 +10,7 @@ const VID = [
   ['d', '동아(윤정미) 중2', 1, 3, '1과 본문 Live Freely and Happily Ever After!'], ['e', '천일문 그래머 중1', 1, 1, 'Ch.1 be동사'],
 ].map(([yt_id, school_book, lesson, no, title]) => ({ id: 'v' + yt_id, unit_id: null, yt_id, title, school_book, lesson, no, ord: 1 }));
 function app(grade, bootcamp) {
-  const ctx = loadApp(['app.js', 'student2.js']); ctx.__v = VID;
+  const ctx = loadApp(['app.js', 'unit-steps.js', 'student2.js']); ctx.__v = VID;
   run(ctx, `document.querySelector = () => ({}); document.querySelectorAll = () => []; S.profile = { name: "김하나", grade: "${grade}" }; ST.videos = __v; ST.bootcamp = ${!!bootcamp}; var __html = ""; shell = h => { __html = h; };`);
   return ctx;
 }

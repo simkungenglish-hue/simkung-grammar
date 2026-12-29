@@ -25,7 +25,7 @@ function tables(bootcamp) {
     lec_videos: [], lesson_decks: [] };
 }
 async function home(bootcamp) {
-  const ctx = loadApp(['app.js', 'student2.js']);
+  const ctx = loadApp(['app.js', 'unit-steps.js', 'student2.js']);
   ctx.__sb = createFake(tables(bootcamp));
   run(ctx, 'document.querySelector = () => ({}); document.querySelectorAll = () => [];');
   run(ctx, 'S.sb = __sb; S.user = { id: "s1" }; S.profile = { id: "s1", name: "김하나", grade: "중3" }; var __html = ""; shell = h => { __html = h; };');

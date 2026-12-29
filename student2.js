@@ -99,7 +99,7 @@ const seenKey = (k, id) => 'sk_' + k + '_' + id;
 function s2Steps(a) {
   const steps = [];
   const v = (ST.videos || []).find(x => x.unit_id === a.unit_id);
-  if (v) steps.push({ k: 'video', name: '영상', done: !!localStorage.getItem(seenKey('vseen', v.id)), run: () => videoView(v.id, 'home', v.start_sec != null ? v.start_sec : null), label: '영상 보기' + (v.start_sec != null ? ' (' + fmtLen(v.start_sec) + '부터)' : '') });
+  if (v) steps.push({ k: 'video', name: '영상', done: usVideoDone(a), run: () => videoView(v.id, 'u' + a.id, v.start_sec != null ? v.start_sec : null), label: '영상 보기' + (v.start_sec != null ? ' (' + fmtLen(v.start_sec) + '부터)' : '') });
   const cs = (ST.concepts || []).filter(c => c.unit_id === a.unit_id);
   if (cs.length) steps.push({ k: 'concept', name: '개념', done: !!localStorage.getItem(seenKey('cseen', a.id + '_' + (a.current_round || 1))), run: () => conceptView(a.id, 0), label: '개념 카드 읽기 (' + cs.length + '장)' });
   for (const [k, n] of STAGES) {
@@ -107,6 +107,7 @@ function s2Steps(a) {
     const sm = stageSummary(a, k);
     steps.push({ k, name: S2_SHORT[k] || n, done: sm.finished, sm, run: () => startStage(a.id, k), label: n + ' 문제 ' + (sm.done ? (sm.done + '/' + sm.total + ' 이어서') : sm.total + '문제') });
   }
+  if (usBook(a)) steps.push({ k: 'book', name: '워크북', done: usBookDone(a), run: () => unitView(a.id), label: '워크북 풀고 완료 누르기' });
   return steps;
 }
 const s2UnitNo = x => { const c = String((x.a.units || {}).code || ''), t = c.match(/^BC-T(\d+)$/); if (t) return Number(t[1]) * 8 + 0.5;   // 단계 통과 테스트(T1·T2…)는 그 단계 마지막 유닛(U8·U16…) 바로 뒤
@@ -148,7 +149,7 @@ function studentHome() {
   const nowCard = now ? `<div class="s2-now"><div class="lbl">▶ 지금 할 일 · ${now.steps.indexOf(now.cur) + 1}/${now.steps.length}단계</div>
       <h2>${esc(now.a.units.title)}</h2><div class="meta">${cvImg(now.a.units.school_book, 'big')}${esc(now.a.units.school_book || '')} ${esc(now.a.units.lesson || '')} · ${esc(now.cur.label)}</div>
       <div class="s2-steps">${now.steps.map(s => `<span class="${s.done ? 'done' : s === now.cur ? 'cur' : ''}">${s.done ? '✓ ' : ''}${esc(s.name)}</span>`).join('')}</div>
-      <button class="btn go" id="s2go">${now.cur.k === 'video' ? '🎬 영상부터 보기' : now.cur.k === 'concept' ? '📘 개념 읽기' : '✏️ 문제 풀기'}</button></div>`
+      <button class="btn go" id="s2go">${now.cur.k === 'video' ? '🎬 영상부터 보기' : now.cur.k === 'concept' ? '📘 개념 읽기' : now.cur.k === 'book' ? '✏️ 워크북 완료하기' : '✏️ 문제 풀기'}</button></div>`
     : `<div class="s2-now"><div class="lbl">🎉 미션 완료</div><h2>지금 배정된 공부를 모두 끝냈어요!</h2><div class="meta">틀린 문제를 한 번 더 보거나, 영상 강의실에서 복습해 보세요.</div></div>`;
   const mCard = m => `<div class="s2-m" data-mu="${m.a.id}"><div class="top"><div><b>${esc(m.a.units.title)}</b><div class="book">${cvImg(m.a.units.school_book)}${esc(m.a.units.school_book || '')} ${esc(m.a.units.lesson || '')}${(m.a.current_round || 1) > 1 ? ' · ' + m.a.current_round + '회차' : ''}</div></div>${s2Due(m.a)}</div>
     <div class="s2-steps">${m.steps.map(s => `<span class="${s.done ? 'done' : s === m.cur ? 'cur' : ''}">${s.done ? '✓ ' : ''}${esc(s.name)}</span>`).join('')}</div>
