@@ -44,6 +44,7 @@
 /* 단어 카드 */
 .fcard { text-align: center; padding: 26px 18px; }
 .fc-img { display: block; width: min(260px, 70%); margin: 0 auto 12px; border-radius: 14px; }
+.fc-img.card-img { width: min(420px, 100%); border-radius: 0; }
 .vguide { display: flex; gap: 14px; align-items: flex-start; }
 .vguide img { width: 120px; flex: none; border-radius: 12px; }
 .vguide p { margin: 6px 0 0; }

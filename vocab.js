@@ -354,12 +354,18 @@ function vStepEnd(unitId, step, html) {
   $('#uh').onclick = () => vUnitHome(unitId);
 }
 
+/* 단어 그림. 어원 카드(_card)는 뜻이 적혀 있어 크게, 뜻을 보여 줄 때만 띄워요 */
+const vImg = (it, open) => {
+  const card = /_card\./.test(it.image || '');
+  return it.image && (open || !card) ? `<img class="fc-img${card ? ' card-img' : ''}" src="${esc(it.image)}" alt="">` : '';
+};
+
 /* ① 보고 듣기 */
 function vLook(unitId, items, i = 0) {
   const it = items[i], a = vAsgOfUnit(unitId), cfg = vCfg(a);
   shell(`${vTop(unitId, 'look', i + 1, items.length)}
     <div class="card fcard">
-      ${it.image ? `<img class="fc-img" src="${esc(it.image)}" alt="">` : ''}
+      ${vImg(it, true)}
       <div class="fc-word">${esc(it.word)} ${vSpk(it.word)}</div>
       ${it.pos ? `<div class="fc-pos">${esc(it.pos)}</div>` : ''}
       <div class="fc-mean">${esc(it.meaning)}</div>
@@ -399,7 +405,7 @@ function vMemo(unitId, items, practice = false) {
     const it = M.q[0];
     shell(`${vTop(unitId, 'memorize', M.known.size, M.n)}
       <div class="card fcard tap" id="fc">
-        ${it.image ? `<img class="fc-img" src="${esc(it.image)}" alt="">` : ''}
+        ${vImg(it, M.flip)}
         <div class="fc-word">${esc(it.word)} ${vSpk(it.word)}</div>
         ${M.flip ? `<div class="fc-mean">${esc(it.meaning)}</div>${it.root_note ? `<div class="tiny">🌱 ${esc(it.root_note)}</div>` : ''}${it.phrase ? `<div class="fc-box"><b>${esc(it.phrase)}</b><div>${esc(it.phrase_ko)}</div></div>` : ''}` : '<div class="fc-hint">뜻이 떠오르면 카드를 눌러 확인해요</div>'}
       </div>
