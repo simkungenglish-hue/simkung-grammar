@@ -321,8 +321,7 @@ function nsHomeCards() {
 function nsOpen(packId) {
   const a = NS.asg.find(x => x.pack === packId); if (!a) return studentHome();
   shell('<p><a href="#" id="back">← 처음으로</a></p><div id="nshost"></div>');
-  const run = nsRun($('#nshost'), nsPack(packId), { lv: a.level, lock: a.locked, ord: a.ord, rows: nsRows(a.student_id, a.pack, a.level), videos: ST.videos, save: x => nsSave(a, x),
-    bank: ST.bank ? (t, l) => { run.quit(); bkOpenPack(packId, t, l, () => nsOpen(packId)); } : null, past: (t, l) => bkPast('p:' + packId, t, l) });
+  const run = nsRun($('#nshost'), nsPack(packId), { lv: a.level, lock: a.locked, ord: a.ord, rows: nsRows(a.student_id, a.pack, a.level), videos: ST.videos, save: x => nsSave(a, x) });
   $('#back').onclick = e => { e.preventDefault(); run.quit(); studentHome(); };
   window.scrollTo(0, 0);
   return run;

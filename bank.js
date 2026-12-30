@@ -1,5 +1,5 @@
 /* 심쿵에듀 문제은행: 내신 단원·문법 교재·단어장·불규칙동사 문제를 하·중·상, 객관식·주관식·서술형으로 무작위로 뽑아요.
-   학생: 온라인 학습을 마친 영역에서 10문제씩 몇 번이고 복습해요 (기록은 bank_runs).
+   학생 화면에는 나오지 않아요. 학생 화면 미리 보기에서만 풀어 볼 수 있어요. (예전 학생 점수는 bank_runs)
    원장님: 왼쪽 메뉴 문제은행에서 시험지를 만들어 인쇄해요 (문제와 정답은 vocab_papers에 spec.kind='bank' 로 저장).
    새 내신 단원은 NS_BANK에 자료를 넣으면 되고, 문법 단원(questions)과 단어장은 따로 넣지 않아도 바로 나와요. */
 'use strict';
@@ -179,37 +179,7 @@ function bkRound(key, pool, n) {
   try { localStorage.setItem(k, JSON.stringify(Object.fromEntries(Object.entries(m).slice(-400)))); } catch (e) { /* 저장이 막힌 기기 */ }
   return L;
 }
-async function bkSave(ref, area, level, n, ok) {
-  const row = { student_id: S.user.id, ref, area, level, n, ok, created_at: new Date().toISOString() };
-  let error; try { error = (await S.sb.from('bank_runs').insert(row)).error; } catch (e) { error = e; }
-  if (error) return toast('점수를 저장하지 못했어요. 인터넷을 확인해 주세요.', 4000); (ST.bank = ST.bank || []).push(row);
-}
-const bkPast = (ref, area, level) => { const L = (ST.bank || []).filter(r => r.ref === ref && r.area === area && (!level || r.level === level)); return L.length ? `${L.length}번 풀었어요 · 최고 ${Math.max(...L.map(r => Math.round(r.ok / r.n * 100)))}점` : ''; };
 const bkPackOpt = (packId, area, level, back) => ({ title: `복습 문제은행 · ${area} ${NS_LV[level]}`, back, grade: bkLocal, make: () => bkRound(packId + area + level, bkPool(packId, [area], [level]), 10) });
-function bkOpenPack(packId, area, level, back) {
-  shell('<div id="bkh"></div>');
-  bkPlay($('#bkh'), { ...bkPackOpt(packId, area, level, back), save: (n, ok) => bkSave('p:' + packId, area, level, n, ok) });
-}
-/* 문법 단원: 정답은 서버가 알려 줘요 (온라인 학습에서 한 번 풀어 본 문제만) */
-function bkOpenUnit(a, level) {
-  shell('<div id="bkh"></div>');
-  const pool = bkUnit(ST.questions.filter(q => q.unit_id === a.unit_id)).filter(x => x.lv === level);
-  bkPlay($('#bkh'), { title: `복습 문제은행 · ${NS_LV[level]}`, back: () => unitView(a.id), make: () => bkRound(a.unit_id + level, pool, 10), save: (n, ok) => bkSave('u:' + a.unit_id, '문법', level, n, ok),
-    grade: async (x, v) => { const { data, error } = await S.sb.rpc('review_answer', { p_question: x.qid, p_answer: v }); if (error || !data) throw error || Error('no data'); return { ok: data.ok, a: data.answer, e: data.explanation }; } });
-}
-(function () {
-  const _load = loadStudent;
-  loadStudent = async function () { const r = await _load.apply(this, arguments); try { const b = await S.sb.from('bank_runs').select('*').eq('student_id', S.user.id).order('created_at', { ascending: false }).limit(500); ST.bank = b.error ? null : b.data || []; } catch (e) { ST.bank = null; } return r; };
-  const _unit = unitView;
-  unitView = function (id) {
-    const r = _unit.apply(this, arguments), a = ST.asg.find(x => x.id === id); if (!a || !ST.bank || !usOnlineDone(a) || !$('#cv')) return r;
-    const P = bkUnit(ST.questions.filter(q => q.unit_id === a.unit_id)), lv = Object.keys(NS_LV).filter(l => P.some(x => x.lv === l)); if (!lv.length) return r;
-    const at = $('#ubk') ? $('#ubk').closest('.card') : [...document.querySelectorAll('.card')].pop();
-    at.insertAdjacentHTML('afterend', `<h2 style="margin:18px 0 8px">🎲 복습 문제은행</h2><div class="card"><p class="muted">누를 때마다 문제가 무작위로 나와요. 몇 번이든 풀어도 돼요. ${esc(bkPast('u:' + a.unit_id, '문법'))}</p><div class="row">${lv.map(l => `<button class="btn ghost" data-bku="${l}">${NS_LV[l]}</button>`).join('')}</div></div>`);
-    document.querySelectorAll('[data-bku]').forEach(b => b.onclick = () => bkOpenUnit(a, b.dataset.bku));
-    return r;
-  };
-})();
 
 /* ---------- 어휘·불규칙동사 문제 (원장님 시험지용) ---------- */
 /* 같은 낱말이 다른 문제의 보기에 나오면 답이 보여서 wd(숨길 낱말)로 막아요 */
