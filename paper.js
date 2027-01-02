@@ -186,7 +186,7 @@ function pgCheck(r) {
     on('#pgai', async () => { if (await pgAsk([r])) shut(); });
     on('#pgok', e => go(e, { ...(lock ? {} : two ? { items2: fix() } : { items: fix(), pct: pgPct(I) }), status: 'done', again: '', ai: '', done_at: now() }, () => { toast('확정했어요. 아이 화면에 점수가 보여요.'); pgCheckAgain(m, r); }));
     on('#pgsend', e => go(e, { items: fix(), pct: pgPct(I), status: 'redo', again: '', ai: '' }, async () => { toast(`오답 ${bad}문제를 보냈어요. ` + await pgNote(r, 'redo'), 5000); shut(); }));
-    on('#pgsim', () => pgSim(r, h, s, () => pgCheckAgain(m, r)));
+    on('#pgsim', async e => { const b = e.target; b.disabled = true; b.textContent = '문제은행 여는 중…'; await pgSim(r, h, s, () => pgCheckAgain(m, r)); b.disabled = false; b.textContent = '비슷한 문제 내기'; }); if ($('#pgsim')) pgBank().catch(() => { /* 누를 때 다시 해 봐요 */ });
     on('#pgre', async () => { const t = prompt('아이에게 보일 말을 써 주세요. 지금 낸 사진과 채점은 없어져요.', '글씨가 잘 안 보여요. 다시 찍어 주세요.'); if (t == null) return;
       const ps = (two ? r.photos2 : r.photos).map(p => p.p), again = t.trim().slice(0, 100) || '다시 찍어 주세요.';
       if (await save(two ? { status: 'redo', photos2: [], items2: [], done_at: null, again } : { status: 'open', photos: [], items: [], pct: null, done_at: null, ai: '', again })) { await S.sb.storage.from('paper').remove(ps); toast('다시 내 달라고 했어요. ' + await pgNote(r, 'again'), 5000); shut(); } });
@@ -201,8 +201,10 @@ function pgCheck(r) {
 }
 const pgCheckAgain = (m, r) => { m.remove(); pgCheck(r); };
 /* 비슷한 문제: 틀린 번호마다 단원을 고르면 문제은행에서 아직 안 푼 문제를 뽑아 앱 시험으로 내요 */
+/* 문제은행은 불러오는 데 몇 초 걸려서, 확정한 숙제를 여는 순간 미리 불러 둬요 */
+const pgBank = () => PG.bank || (PG.bank = Promise.all([(async () => { if (!VT.loaded) await loadVT(); if (!VP.all) await vpLoad(); await bxLoad(); })(), Object.keys(T.keys).length ? 0 : loadKeys()]).catch(e => { PG.bank = null; throw e; }));
 async function pgSim(r, h, s, after) {
-  try { if (!VT.loaded) await loadVT(); if (!VP.all) await vpLoad(); await bxLoad(); if (!Object.keys(T.keys).length) await loadKeys(); } catch (e) { return toast('문제은행을 불러오지 못했어요. ' + errText(e), 4000); }
+  try { await pgBank(); } catch (e) { return toast('문제은행을 불러오지 못했어요. ' + errText(e), 4000); }
   const books = bkBooks().filter(b => bkAreas(b.L).length), bad = pgBad(r.items), again = n => (r.items2.find(i => i.no === n) || {}).v === 'no', opt = (v, t, on) => `<option value="${esc(v)}" ${on ? 'selected' : ''}>${esc(t)}</option>`;
   if (!books.length) return toast('문제은행에 아직 문제가 없어요', 4000);
   let last = ''; try { last = localStorage.getItem('pgsim_' + s.id) || ''; } catch (e) { /* 첫 교재부터 */ }
@@ -218,13 +220,13 @@ async function pgSim(r, h, s, after) {
   $('#psb').onchange = fill; fill(); $('#psx').onclick = () => m.remove();
   $('#pso').onclick = async e => {
     const P = bad.map((i, n) => ({ n: +E('sn', n).value, ls: E('su', n).value, ar: E('sa', n).value, no: i.no, on: E('sk', n).checked })).filter(x => x.on); if (!P.length) return toast('번호를 골라 주세요');
-    e.target.disabled = true; const b = book(), lv = $('#psl').value, used = new Map(BX.st.filter(x => x.student_id === s.id).flatMap(x => ((BX.ex.find(y => y.id === x.exam_id) || {}).questions || []).map(q => [q.id, 1]))), got = [], less = [];
+    e.target.disabled = true; e.target.textContent = '문제 내는 중…'; const b = book(), lv = $('#psl').value, used = new Map(BX.st.filter(x => x.student_id === s.id).flatMap(x => ((BX.ex.find(y => y.id === x.exam_id) || {}).questions || []).map(q => [q.id, 1]))), got = [], less = [];
     for (const p of P) { const pick = L => bkPick(bkGather(b, { ls: [p.ls], ar: [p.ar], lv: L }, T.keys), p.n - (got.length - at), { used, taken: got }), at = got.length; got.push(...pick([lv])); if (got.length - at < p.n) got.push(...pick(['lo', 'mid', 'hi'])); if (got.length - at < p.n) less.push(p.no); }
-    if (!got.length) { e.target.disabled = false; return toast('고른 단원에는 낼 수 있는 문제가 없어요. 다른 단원을 골라 주세요.', 4500); }
+    if (!got.length) { e.target.disabled = false; e.target.textContent = '학생에게 내기'; return toast('고른 단원에는 낼 수 있는 문제가 없어요. 다른 단원을 골라 주세요.', 4500); }
     try {
       await bxSend(h.title.slice(0, 60) + ' 비슷한 문제', { book: b.id, ls: [...new Set(P.map(p => p.ls))], ar: [...new Set(P.map(p => p.ar))], lv: [lv], paper: r.id }, bkSeal(got), [s.id]);
       const u = await S.sb.from('paper_subs').update({ sim: BX.ex[0].id }).eq('id', r.id).select(); if (!u.error && u.data.length) Object.assign(r, u.data[0]); try { localStorage.setItem('pgsim_' + s.id, b.id); } catch (x) { /* 다음에 다시 골라요 */ }
       toast(`${s.name} 학생에게 ${got.length}문제를 냈어요. ${less.length ? `${less.join(', ')}번은 남은 문제가 모자라 적게 나왔어요. ` : ''}` + await pgNote(r, 'sim'), 6000); m.remove(); after();
-    } catch (x) { toast('문제를 내지 못했어요. ' + errText(x), 5000); e.target.disabled = false; }
+    } catch (x) { toast('문제를 내지 못했어요. ' + errText(x), 5000); e.target.disabled = false; e.target.textContent = '학생에게 내기'; }
   };
 }
