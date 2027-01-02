@@ -1,5 +1,5 @@
 -- 23단계: 심쿵채점. 사진으로 내는 숙제 → 채점 → 오답 다시 풀기 → 확정.
--- AI채점은 앱용 AI 요금을 쓰지 않아요. 원장님이 누르면 부탁(ai='wait')만 남고, 원장님 PC의 클로드 예약 작업이 가져가 채점해요.
+-- AI채점 자리는 만들어 두었지만 지금은 꺼 두었어요 (paper.js 의 PG_AI). 켜도 앱용 AI 요금은 쓰지 않고, 원장님 PC의 클로드가 가져가 채점해요.
 -- 새 표 3개·함수·비공개 사진 보관함을 만들고, 리포트로 보내는 함수 2개에 사진 숙제를 더해요. 여러 번 실행해도 안전해요.
 -- push-notify 를 먼저 새 것으로 바꾼 뒤에 실행해요 (옛 것은 student_id 를 몰라서 아이 알림이 원장님 기기로 가요).
 create table if not exists public.paper_hw (
@@ -51,6 +51,16 @@ create or replace function public.paper_list() returns jsonb language sql stable
       'items', (select coalesce(jsonb_agg(x - 't' - 'a' order by n), '[]') from jsonb_array_elements(s.items) with ordinality t(x, n))) else '{}' end order by s.created_at desc), '[]')
   from paper_subs s join paper_hw h on h.id = s.hw_id where s.student_id = auth.uid()
 $$;
+/* 숙제가 들어오면 원장님 기기로 알려요. 알림이 안 돼도 숙제는 그대로 들어가요 */
+create or replace function public.paper_tell(p_sub uuid) returns void language plpgsql security definer set search_path = public as $$
+declare s record;
+begin
+  select p.name, h.title, x.status into s from paper_subs x join paper_hw h on h.id = x.hw_id join profiles p on p.id = x.student_id where x.id = p_sub;
+  perform public._push_call(jsonb_build_object('action', 'send', 'tag', 'paper-' || p_sub, 'url', './?open=paper',
+    'title', case s.status when 'resent' then '다시 푼 숙제가 들어왔어요' else '사진 숙제가 들어왔어요' end, 'body', s.name || ' · ' || s.title));
+exception when others then null;
+end $$;
+revoke all on function public.paper_tell(uuid) from public, anon, authenticated;
 create or replace function public.paper_send(p_sub uuid, p_photos jsonb) returns boolean language plpgsql security definer set search_path = public as $$
 declare ph jsonb;
 begin
@@ -59,9 +69,10 @@ begin
     or coalesce(x->>'w', '') !~ '^[1-9][0-9]{1,3}$' or coalesce(x->>'h', '') !~ '^[1-9][0-9]{1,3}$') then raise exception 'bad_photos'; end if;
   select jsonb_agg(jsonb_build_object('p', x->>'p', 'w', (x->>'w')::int, 'h', (x->>'h')::int) order by n) into ph from jsonb_array_elements(p_photos) with ordinality t(x, n);
   update paper_subs set photos = ph, items = '[]', pct = null, again = '', ai = '', ai_key = null, status = 'sent', sent_at = now() where id = p_sub and student_id = auth.uid() and status = 'open';
-  if found then return true; end if;
+  if found then perform public.paper_tell(p_sub); return true; end if;
   update paper_subs set photos2 = ph, items2 = '[]', again = '', status = 'resent', sent2_at = now() where id = p_sub and student_id = auth.uid() and status = 'redo';
   if not found then raise exception 'not_open'; end if;
+  perform public.paper_tell(p_sub);
   return true;
 end $$;
 revoke all on function public.paper_list(), public.paper_send(uuid, jsonb) from public, anon;

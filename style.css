@@ -250,4 +250,4 @@ details.asg summary { cursor: pointer; padding: 4px 0; }
 .pgk { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 12px; } .pgk .card { margin: 0; padding: 12px 14px; } .pgk b { font-size: 1.6rem; }
 .modal.pgwide { max-width: 1080px; width: 100%; } .pg2 { display: grid; grid-template-columns: 1.1fr 1fr; gap: 18px; } .pg2 > div { max-height: 66vh; overflow: auto; min-width: 0; }
 .pgsc { font-size: 1.25rem; font-weight: 800; }
-@media (max-width: 760px) { .pg2 { grid-template-columns: 1fr; } .pg2 > div { max-height: none; } }
+@media (max-width: 760px) { .pg2 { grid-template-columns: 1fr; } .pg2 > div { max-height: none; } .pgwide { padding: 14px; } .pgwide #pgb { position: sticky; bottom: -14px; background: #fff; padding: 10px 0; margin-bottom: -14px; border-top: 1px solid var(--line); z-index: 2; } .pgwide #pgb { gap: 6px !important; } .pgwide #pgb .btn { padding: 9px 10px; font-size: .8rem; } }

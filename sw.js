@@ -7,7 +7,7 @@ self.addEventListener("push", e => {
   e.waitUntil((async () => {
     /* 화면이 켜져 있으면 화면이 직접 소리·알림을 내므로 중복으로 띄우지 않아요 (테스트 알림은 항상 띄워요) */
     const cl = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-    if (d.tag !== "test" && d.tag !== "paper" && cl.some(c => c.visibilityState === "visible")) return;
+    if (d.tag !== "test" && !String(d.tag).startsWith("paper") && cl.some(c => c.visibilityState === "visible")) return;
     await self.registration.showNotification(d.title || "심쿵에듀", { body: d.body || "", tag: d.tag || "review", renotify: true, icon: "icon-192.png", badge: "icon-192.png", data: { url: d.url || "./" } });
   })());
 });
@@ -15,7 +15,7 @@ self.addEventListener("notificationclick", e => {
   e.notification.close();
   e.waitUntil((async () => {
     const cl = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-    for (const c of cl) { if ("focus" in c) return c.focus(); }
+    for (const c of cl) { if ("focus" in c) { c.postMessage({ open: e.notification.data && e.notification.data.url }); return c.focus(); } }
     return self.clients.openWindow((e.notification.data && e.notification.data.url) || "./");
   })());
 });
