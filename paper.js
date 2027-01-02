@@ -85,13 +85,18 @@ function pgResult(e) {
 if (/[?&]open=paper\b/.test(location.search)) T.tab = 'paper';
 /* 숙제 알림을 누르면 열려 있던 앱도 이 탭으로 와요. 채점 창이 열려 있으면 그대로 둬요 */
 if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (/open=paper/.test((e.data || {}).open || '') && S.profile && S.profile.role === 'teacher' && !document.querySelector('.modal-bg')) { T.tab = 'paper'; drawTeacher(); } });
-/* AI채점은 꺼 두었어요. 켜려면 supabase/functions/paper-photo 와 PC의 채점 작업이 함께 있어야 해요 */
-const PG_AI = false;
+/* AI채점: 앱은 부탁만 남기고, 원장님이 클로드에게 「숙제 채점해 줘」라고 하면 PC의 클로드가 가져가 매겨요 (supabase/functions/paper-photo) */
+const PG_AI = true, PG_SAY = '숙제 채점해 줘', pgPhone = () => /Android|iPhone|iPad/.test(navigator.userAgent);
+/* PC: 클로드 앱이 말을 적어 둔 채로 열려요. 핸드폰: 말을 복사하고 클로드를 열어요 */
+function pgClaude() {
+  if (!pgPhone()) { location.href = 'claude://code/new?q=' + encodeURIComponent(PG_SAY); return toast('클로드가 열리면 보내기를 눌러 주세요', 5000); }
+  const w = window.open('https://claude.ai/code', '_blank'); navigator.clipboard.writeText(PG_SAY).then(() => toast('「숙제 채점해 줘」를 복사했어요. 클로드 대화에 붙여 넣고 보내 주세요.', 6000), () => toast('클로드 대화에 「숙제 채점해 줘」라고 써 주세요.', 6000)); return w;
+}
 const pgWait = r => r.status === 'sent' && /wait|busy/.test(r.ai), pgCan = r => PG_AI && r.status === 'sent' && !pgWait(r) && !r.items.length;
 /* AI채점 부탁하기 */
 async function pgAsk(L) {
   const { data, error } = await S.sb.from('paper_subs').update({ ai: 'wait', ai_at: new Date().toISOString() }).in('id', L.map(r => r.id)).eq('status', 'sent').select(); if (error) { toast(errText(error), 4000); return false; }
-  data.forEach(d => Object.assign(PG.st.find(r => r.id === d.id), d)); toast(`${data.length}명의 숙제를 AI채점에 맡겼어요. 원장님 PC의 클로드가 차례가 되면 매겨요.`, 4500); return true;
+  data.forEach(d => Object.assign(PG.st.find(r => r.id === d.id), d)); toast(`${data.length}명의 숙제를 골라 두었어요. 이제 「숙제 채점해 줘」를 눌러 주세요.`, 4500); return true;
 }
 async function pgNote(r, kind) {
   const { data, error } = await S.sb.rpc('paper_push', { p_sub: r.id, p_kind: kind }); return error ? '앱 알림은 보내지 못했어요. 아이 첫 화면에는 보여요.' : data ? '아이 휴대폰으로 앱 알림을 보냈어요.' : '아이가 아직 앱 알림을 안 켰어요. 아이 첫 화면에는 보여요.';
@@ -111,14 +116,17 @@ async function pgOwnerBell() {
 }
 function pgDraw() {
   const tb = $('#tb'), R = PG.st.filter(r => pgStu(r.student_id)), n = f => R.filter(f).length;
-  const B = (c, t) => `<span class="badge ${c}">${t}</span>`, can = R.filter(pgCan);
+  const B = (c, t) => `<span class="badge ${c}">${t}</span>`, can = R.filter(pgCan), W = n(pgWait);
   const state = r => pgWait(r) ? B('', 'AI채점 기다리는 중') : r.status === 'sent' && r.ai === 'done' ? B('warn', 'AI가 채점했어요 · 확인해 주세요') : r.status === 'sent' && r.ai === 'fail' ? B('bad', 'AI가 못 읽었어요 · 직접 채점해 주세요') : ({ open: B('bad', '안 냈어요'), sent: B('warn', '채점할 차례'), redo: B('', `오답 ${pgBad(r.items).length}문제 다시 푸는 중`), resent: B('warn', '다시 푼 것 채점할 차례'), done: B('ok', '확정') }[r.status]) + (r.sim ? ' ' + B('', '비슷한 문제 냄') : '');
   tb.innerHTML = `<div class="row between" style="margin-bottom:12px"><p class="muted" style="margin:0">점수는 확정해야 아이에게 보여요.</p><div class="row" style="gap:8px;flex-wrap:wrap">${PG_AI ? `<button class="btn ghost" id="pgall" ${can.length ? '' : 'disabled'}>🤖 AI채점 (${can.length}명)</button>` : ''}<button class="btn" id="pgnew">＋ 숙제 내기</button></div></div>
-    <div id="pgob"></div><div class="pgk">${[['낸 숙제', R.length], ['채점할 숙제', n(r => /sent/.test(r.status) && !pgWait(r))], ['아직 안 낸 학생', n(r => /open|redo/.test(r.status))]].map(([a, b]) => `<div class="card"><div class="muted">${a}</div><b>${b}</b></div>`).join('')}</div>
+    <div id="pgob"></div>${W ? `<div class="card row between"><div style="flex:1;min-width:0">🤖 <b>${W}명</b>의 숙제가 클로드를 기다려요.<div class="tiny">${pgPhone() ? '누르면 말이 복사되고 클로드가 열려요. 대화에 붙여 넣고 보내 주세요.' : '누르면 클로드가 열려요. 거기서 보내기를 눌러 주세요.'}</div></div><button class="btn" id="pgsay">숙제 채점해 줘</button></div>` : ''}<div class="pgk">${[['낸 숙제', R.length], ['채점할 숙제', n(r => /sent/.test(r.status) && !pgWait(r))], ['아직 안 낸 학생', n(r => /open|redo/.test(r.status))]].map(([a, b]) => `<div class="card"><div class="muted">${a}</div><b>${b}</b></div>`).join('')}</div>
     ${PG.hw.map(h => { const L = R.filter(r => r.hw_id === h.id).sort((a, b) => 'sent resent redo open done'.split(' ').indexOf(a.status) - 'sent resent redo open done'.split(' ').indexOf(b.status));
       return `<div class="card"><div class="row between"><div><b>${esc(h.title)}</b><div class="tiny">${fmtDT(h.created_at)} · 통과 ${h.pass}점</div></div><button class="btn small ghost" data-ph="${h.id}">삭제</button></div>
       <div class="tablewrap"><table><thead><tr><th>학생</th><th>상태</th><th>점수</th><th></th></tr></thead><tbody>${L.map(r => `<tr><td><b>${esc(pgStu(r.student_id).name)}</b></td><td>${state(r)}</td><td>${r.pct != null && /redo|resent|done/.test(r.status) ? `<b>${r.pct}점</b>${r.pct >= h.pass ? ' 통과' : ' 미통과'}${r.status === 'done' && r.photos2.length ? `<div class="tiny">다시 풀어 ${r.items2.filter(i => i.v === 'ok').length}/${pgBad(r.items).length}</div>` : ''}` : '-'}</td><td>${r.status === 'open' ? '' : `<button class="btn small ${/done|redo/.test(r.status) ? 'ghost' : ''}" data-ps="${r.id}">${/done|redo/.test(r.status) ? '열기' : r.ai === 'done' && r.status === 'sent' ? '확인하기' : '채점하기'}</button>${pgCan(r) ? ` <button class="btn small ghost" data-pa="${r.id}">AI채점</button>` : ''}`}</td></tr>`).join('')}</tbody></table></div></div>`; }).join('') || '<div class="card muted">아직 낸 숙제가 없어요.</div>'}`;
-  pgOwnerBell(); $('#pgnew').onclick = pgNew; if (PG_AI) $('#pgall').onclick = async () => { if (confirm(`${can.length}명의 숙제를 AI채점에 맡길까요?`) && await pgAsk(can)) pgDraw(); };
+  if (W) $('#pgsay').onclick = pgClaude;
+  /* 기다리는 동안에는 20초마다 새로 봐요 */
+  clearTimeout(PG.t); if (W) PG.t = setTimeout(function look() { if (T.tab !== 'paper' || !$('#pgsay')) return; if (document.querySelector('.modal-bg') || document.hidden) PG.t = setTimeout(look, 20000); else pgTab(); }, 20000);
+  pgOwnerBell(); $('#pgnew').onclick = pgNew; if (PG_AI) $('#pgall').onclick = async () => { if (confirm(`${can.length}명의 숙제를 클로드에게 맡길까요?`) && await pgAsk(can)) pgDraw(); };
   tb.querySelectorAll('[data-pa]').forEach(b => b.onclick = async () => { b.disabled = true; if (await pgAsk([PG.st.find(r => r.id === b.dataset.pa)])) pgDraw(); else b.disabled = false; });
   tb.querySelectorAll('[data-ps]').forEach(b => b.onclick = () => pgCheck(PG.st.find(r => r.id === b.dataset.ps)));
   tb.querySelectorAll('[data-ph]').forEach(b => b.onclick = async () => {
@@ -156,7 +164,7 @@ function pgCheck(r) {
     $('#pgr').innerHTML = `${r.photos2.length ? `<div class="row" style="gap:6px;margin-bottom:8px"><button class="btn small ${two ? 'ghost' : ''}" data-two="">처음 푼 것</button><button class="btn small ${two ? '' : 'ghost'}" data-two="1">다시 푼 것</button></div>` : ''}
       <div class="pgsc">${pct == null ? '채점을 시작해요' : chk ? `확인할 문제 ${chk}개` : two ? `다시 푼 ${nos.length}문제 중 ${ok}문제 맞음` : `${pct}점 · ${pct >= h.pass ? '통과' : '미통과'}`}</div><p class="muted">${two ? `채점할 번호: ${esc(nos.join(', '))}번` : pct == null ? '' : `${I.length}문제 중 ${ok}문제 맞음 · 기준 ${h.pass}점`}</p>
       ${lock ? (r.status === 'redo' ? `<div class="pghow">아이가 <b>${esc(nos.join(', '))}번</b>을 다시 풀고 있어요.</div>` : '') : `<div class="pghow"><b>사진에서 문제 번호를 눌러요</b><br>한 번 ○ · 두 번 ✕ · 세 번 지우기</div>`}
-      ${pgWait(r) && !two ? '<div class="pghow">🤖 AI채점을 기다리는 중이에요. 급하면 지금 직접 채점하셔도 돼요.</div>' : ''}
+      ${pgWait(r) && !two ? '<div class="pghow">🤖 클로드를 기다리는 중이에요. 목록에서 「숙제 채점해 줘」를 눌러 주세요. 지금 직접 채점하셔도 돼요.</div>' : ''}
       ${chk ? '<h3>확인해 주세요</h3>' + I.map((i, n) => i.v === 'check' ? `<div class="bxr wait"><b>${esc(pgNo(i, n))}번</b> 쓴 답: <b>${esc(i.a || '-')}</b>${i.c ? `<div>정답: ${esc(i.c)}</div>` : ''}${i.t ? `<div class="muted">${esc(i.t)}</div>` : ''}<div class="row" style="gap:6px;margin-top:6px"><button class="btn small ghost" data-v="${n},ok">○ 맞음</button><button class="btn small ghost" data-v="${n},no">✕ 틀림</button></div></div>` : '').join('') : ''}
       ${!two && I.some(i => i.v === 'no') ? '<h3>틀린 문제</h3><p class="tiny">교재 번호와 다르면 번호를 고쳐 주세요. 이유와 정답은 안 써도 돼요.</p>' + I.map((i, n) => i.v === 'no' ? `<div class="bxr no pgno"><span><input class="pgn" data-n="${n}" maxlength="8" value="${esc(pgNo(i, n))}" aria-label="문제 번호" ${D}>번</span><select data-w="${n}" aria-label="틀린 이유" ${D}><option value="">틀린 이유</option>${[...new Set([...PG_W, ...(i.w ? [i.w] : [])])].map(w => `<option ${i.w === w ? 'selected' : ''}>${esc(w)}</option>`).join('')}</select><input data-c="${n}" maxlength="200" aria-label="정답이나 한마디" placeholder="정답이나 한마디" value="${esc(i.c || '')}" ${D}>${i.a ? `<div class="tiny" style="grid-column:1/-1">쓴 답: ${esc(i.a)}</div>` : ''}</div>` : '').join('') : ''}`;
     $('#pgr').scrollTop = y; foot();
