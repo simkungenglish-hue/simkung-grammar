@@ -243,7 +243,9 @@ details.asg summary { cursor: pointer; padding: 4px 0; }
 .pgm em { position: absolute; right: 108%; top: 50%; transform: translateY(-50%); font: 800 .78rem/1 inherit; font-style: normal; color: #dc2626; background: rgba(255, 255, 255, .85); border-radius: 4px; padding: 1px 3px; }
 .pgtap .pgph { cursor: crosshair; touch-action: manipulation; user-select: none; } .pgtap .pgm { cursor: pointer; } .pgtap .pgm::after { content: ''; position: absolute; inset: -9px; }
 .pghow { background: #eef2ff; color: #3730a3; border-radius: 12px; padding: 10px 14px; margin: 8px 0; line-height: 1.6; }
-.pgno { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: center; } .pgno input { grid-column: 1 / -1; } .pgno select, .pgno input { margin: 0; }
+.pgm.check { border: 0; background: #d97706; color: #fff; display: grid; place-items: center; font: 800 1rem/1 inherit; font-style: normal; }
+.pgno .pgn { width: 58px; display: inline-block; padding: 6px; text-align: center; font-weight: 800; } .pgno input { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; } .pgno input:not(.pgn) { width: 100%; } .pssr { display: grid; gap: 6px; } .pssr select { margin: 0; }
+.pgno { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: center; } .pgno input:not(.pgn) { grid-column: 1 / -1; } .pgno select, .pgno input { margin: 0; }
 .pgsh img { display: block; width: 100%; max-height: 60vh; object-fit: contain; margin-bottom: 8px; }
 .pgk { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 12px; } .pgk .card { margin: 0; padding: 12px 14px; } .pgk b { font-size: 1.6rem; }
 .modal.pgwide { max-width: 1080px; width: 100%; } .pg2 { display: grid; grid-template-columns: 1.1fr 1fr; gap: 18px; } .pg2 > div { max-height: 66vh; overflow: auto; min-width: 0; }
