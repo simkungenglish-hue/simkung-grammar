@@ -97,7 +97,7 @@ begin
     'photos', (select jsonb_agg(jsonb_build_object('n', n - 1, 'w', x->'w', 'h', x->'h') order by n) from jsonb_array_elements(u.photos) with ordinality t(x, n)))), '[]') into r from u join paper_hw h on h.id = u.hw_id;
   return r;
 end $$;
-/* p_items: [{photo, no, verdict ok·no·check, why, answer, correct, tip, x, y}] (x, y는 사진 픽셀). 빈 목록이면 못 읽은 것 */
+/* p_items: [{photo, no, verdict ok·no·check, why, answer, correct, tip, unit 비슷한 문제를 낼 단원 코드(units.code), x, y}] (x, y는 사진 픽셀). 빈 목록이면 못 읽은 것 */
 create or replace function public.paper_ai_save(p_id uuid, p_key uuid, p_items jsonb) returns text language plpgsql security definer set search_path = public as $$
 declare s paper_subs%rowtype; r jsonb;
 begin
@@ -110,6 +110,7 @@ begin
       'w', case when x->>'verdict' = 'no' then left(coalesce(x->>'why', ''), 12) else '' end, 'a', left(coalesce(x->>'answer', ''), 200),
       'c', case when x->>'verdict' = 'ok' then '' else left(concat_ws(' · ', nullif(x->>'correct', ''), case when x->>'verdict' = 'no' then nullif(x->>'tip', '') end), 200) end,
       't', case when x->>'verdict' = 'check' then left(coalesce(x->>'tip', ''), 200) else '' end,
+      'u', case when x->>'verdict' <> 'ok' then coalesce((select u.code from units u where u.code = x->>'unit' and u.status = 'published' limit 1), '') else '' end,
       'x', round(least(greatest((x->>'x')::numeric / (p->>'w')::int, 0.02), 0.98), 4), 'y', round(least(greatest((x->>'y')::numeric / (p->>'h')::int, 0.02), 0.98), 4)) order by n), '[]')
     into r from jsonb_array_elements(p_items) with ordinality t(x, n), lateral (select s.photos->((x->>'photo')::int) p) q;
   update paper_subs set items = r, ai = case when r = '[]' then 'fail' else 'done' end, ai_at = now(), ai_key = null where id = p_id;

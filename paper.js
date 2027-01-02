@@ -208,18 +208,20 @@ async function pgSim(r, h, s, after) {
   const books = bkBooks().filter(b => bkAreas(b.L).length), bad = pgBad(r.items), again = n => (r.items2.find(i => i.no === n) || {}).v === 'no', opt = (v, t, on) => `<option value="${esc(v)}" ${on ? 'selected' : ''}>${esc(t)}</option>`;
   if (!books.length) return toast('문제은행에 아직 문제가 없어요', 4000);
   let last = ''; try { last = localStorage.getItem('pgsim_' + s.id) || ''; } catch (e) { /* 첫 교재부터 */ }
-  const m = modal(`<h2>비슷한 문제 내기 · ${esc(s.name)}</h2><p class="muted">틀린 번호가 어느 단원인지 골라 주세요. 그 단원에서 아직 안 푼 문제를 뽑아요.</p>
+  /* 클로드가 채점하며 골라 둔 단원(i.u). 한 번에 교재 하나로 내니 가장 많이 나온 교재로 열어요 */
+  const ai = (b, i) => i.u ? b.L.find(l => l.units.some(u => u.code === i.u)) : null, hit = b => bad.filter(i => ai(b, i)).length, top = books.reduce((a, b) => hit(b) > hit(a) ? b : a), any = hit(top) > 0; if (any) last = top.id;
+  const m = modal(`<h2>비슷한 문제 내기 · ${esc(s.name)}</h2><p class="muted">${any ? 'AI가 틀린 내용에 맞는 단원을 골라 두었어요. 다르면 바꿔 주세요.' : '틀린 번호가 어느 단원인지 골라 주세요. 그 단원에서 아직 안 푼 문제를 뽑아요.'}</p>
     <div class="row" style="gap:8px;flex-wrap:wrap"><label style="flex:2;min-width:180px">교재<select id="psb">${books.map(b => opt(b.id, b.id, b.id === last)).join('')}</select></label><label style="flex:1;min-width:110px">난이도<select id="psl">${['lo', 'mid', 'hi'].map(l => opt(l, NS_LV[l], l === ({ 70: 'lo', 90: 'hi' }[h.pass] || 'mid'))).join('')}</select></label></div>
     ${bad.map((i, n) => `<div class="bxr no pssr"><label><input type="checkbox" data-sk="${n}" checked> <b>${esc(i.no)}번</b>${again(i.no) ? ' <span class="badge bad">또 틀림</span>' : ''}${i.w ? ` <span class="tiny">${esc(i.w)}</span>` : ''}</label><div class="row" style="gap:6px"><select data-su="${n}" aria-label="단원" style="flex:3;min-width:0"></select><select data-sa="${n}" aria-label="영역" style="flex:2;min-width:0"></select><select data-sn="${n}" aria-label="문제 수" style="flex:1;min-width:0">${[1, 2, 3].map(x => opt(x, x + '문제', x === 2)).join('')}</select></div></div>`).join('')}
     <div class="row" style="gap:8px;margin-top:14px"><button class="btn" id="pso">학생에게 내기</button><button class="btn ghost" id="psx">취소</button></div>`);
   const E = (k, n) => m.querySelector(`[data-${k}="${n}"]`), book = () => books.find(b => b.id === $('#psb').value), own = new Set();
   const areas = n => { const a = bkAreas(book().L.filter(l => l.id === E('su', n).value)), v = E('sa', n).value; E('sa', n).innerHTML = a.map(x => opt(x, x, x === (a.includes(v) ? v : a.includes('문법') ? '문법' : a[0]))).join(''); };
-  const fill = () => { own.clear(); const L = book().L.filter(l => bkAreas([l]).length); bad.forEach((_, n) => { E('su', n).innerHTML = L.map(l => opt(l.id, l.id)).join(''); areas(n); }); };
+  const fill = () => { own.clear(); const L = book().L.filter(l => bkAreas([l]).length); bad.forEach((i, n) => { const a = ai(book(), i); if (a) own.add(n); E('su', n).innerHTML = opt('', '단원을 골라 주세요', !a) + L.map(l => opt(l.id, l.id, l === a)).join(''); areas(n); }); };
   /* 위에서 고른 단원을 아래 번호들도 따라가요. 따로 고른 번호는 그대로 둬요 */
   bad.forEach((_, n) => { const down = k => { own.add(n); for (let j = n + 1; j < bad.length && !own.has(j); j++) { E(k, j).value = E(k, n).value; if (k === 'su') areas(j); } }; E('su', n).onchange = () => { areas(n); down('su'); }; E('sa', n).onchange = () => down('sa'); });
   $('#psb').onchange = fill; fill(); $('#psx').onclick = () => m.remove();
   $('#pso').onclick = async e => {
-    const P = bad.map((i, n) => ({ n: +E('sn', n).value, ls: E('su', n).value, ar: E('sa', n).value, no: i.no, on: E('sk', n).checked })).filter(x => x.on); if (!P.length) return toast('번호를 골라 주세요');
+    const P = bad.map((i, n) => ({ n: +E('sn', n).value, ls: E('su', n).value, ar: E('sa', n).value, no: i.no, on: E('sk', n).checked })).filter(x => x.on); if (!P.length) return toast('번호를 골라 주세요'); const no = P.find(x => !x.ls); if (no) return toast(`${no.no}번 단원을 골라 주세요. 안 낼 번호는 체크를 빼면 돼요.`, 4000);
     e.target.disabled = true; e.target.textContent = '문제 내는 중…'; const b = book(), lv = $('#psl').value, used = new Map(BX.st.filter(x => x.student_id === s.id).flatMap(x => ((BX.ex.find(y => y.id === x.exam_id) || {}).questions || []).map(q => [q.id, 1]))), got = [], less = [];
     for (const p of P) { const pick = L => bkPick(bkGather(b, { ls: [p.ls], ar: [p.ar], lv: L }, T.keys), p.n - (got.length - at), { used, taken: got }), at = got.length; got.push(...pick([lv])); if (got.length - at < p.n) got.push(...pick(['lo', 'mid', 'hi'])); if (got.length - at < p.n) less.push(p.no); }
     if (!got.length) { e.target.disabled = false; e.target.textContent = '학생에게 내기'; return toast('고른 단원에는 낼 수 있는 문제가 없어요. 다른 단원을 골라 주세요.', 4500); }
