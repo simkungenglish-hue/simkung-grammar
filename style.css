@@ -226,3 +226,12 @@ details.asg summary { cursor: pointer; padding: 4px 0; }
 .bko { min-height: 58px; border: 2px dashed var(--line); border-radius: 12px; padding: 8px; margin-bottom: 10px; }
 .bko.col, .bkw.col { flex-direction: column; }
 .bko button, .bkw button { font: inherit; font-weight: 600; color: inherit; text-align: left; background: #fff; border: 1.5px solid var(--line); border-radius: 10px; padding: 8px 12px; min-height: 44px; cursor: pointer; }
+/* 앱으로 낸 시험 (bank-exam.js) */
+.bkch .on { background: #eef2ff; border-color: #4338ca; }
+.bxn { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 12px; }
+.bxn button { font: inherit; font-weight: 700; color: inherit; width: 40px; height: 40px; border: 1.5px solid var(--line); border-radius: 10px; background: #fff; cursor: pointer; }
+.bxn .did { background: #e0e7ff; } .bxn .cur { border-color: #4338ca; box-shadow: 0 0 0 1px #4338ca; }
+#bxi { width: 100%; box-sizing: border-box; font: inherit; }
+.bxr { background: #fff; border: 1px solid var(--line); border-left: 5px solid #d97706; border-radius: 12px; padding: 12px 14px; margin-top: 10px; line-height: 1.6; }
+.bxr.ok { border-left-color: var(--ok); } .bxr.no { border-left-color: #dc2626; }
+.bxq { font-weight: 700; margin: 4px 0 8px; } .bxp { padding: 8px 0; }

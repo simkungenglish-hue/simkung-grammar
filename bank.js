@@ -1,5 +1,5 @@
 /* 심쿵에듀 문제은행: 내신 단원·문법 교재·단어장·불규칙동사 문제를 하·중·상, 객관식·주관식·서술형으로 무작위로 뽑아요.
-   학생 화면에는 나오지 않아요. 학생 화면 미리 보기에서만 풀어 볼 수 있어요. (예전 학생 점수는 bank_runs)
+   학생 화면에는 문제은행이 나오지 않아요. 원장님이 앱으로 낸 시험만 보여요(bank-exam.js). 학생 화면 미리 보기에서만 풀어 볼 수 있어요. (예전 학생 점수는 bank_runs)
    원장님: 왼쪽 메뉴 문제은행에서 시험지를 만들어 인쇄해요 (문제와 정답은 vocab_papers에 spec.kind='bank' 로 저장).
    새 내신 단원은 NS_BANK에 자료를 넣으면 되고, 문법 단원(questions)과 단어장은 따로 넣지 않아도 바로 나와요. */
 'use strict';
@@ -279,23 +279,28 @@ const BK_CSS = `.hd{display:flex;justify-content:space-between;align-items:flex-
 const bkPrint = (p, what, win) => vtOpenPrint(p.title + (what === 'a' ? ' 정답과 해설' : ''), bkHtml(p, what), BK_CSS, win);
 const bkPapers = () => (VP.all || []).filter(p => p.spec.kind === 'bank');
 const bkCount = Q => Object.entries(BK_KD).map(([k, n]) => [n, Q.filter(q => bkKd(q) === k).length]).filter(x => x[1]).map(x => x.join(' ')).join(' · ');
+/* 문제를 뽑아 시험지로 저장해요. 낼 문제가 없으면 null */
+async function bkSave(f) {
+  const book = bkBooks().find(b => b.id === f.book); if (!book) { toast('교재를 찾을 수 없어요'); return null; }
+  if (!Object.keys(T.keys).length) await loadKeys();
+  const used = new Map(); if (f.fresh) bkPapers().forEach(p => p.questions.forEach(q => used.set(q.id, (used.get(q.id) || 0) + 1)));
+  const qs = bkMake(book, f, used); if (!qs.length) { toast('고른 범위에 낼 수 있는 문제가 없어요'); return null; }
+  const n = f.ls.length, base = `${book.id} · ${n < 3 ? f.ls.join(', ') : `${f.ls[0]} 외 ${n - 1}개`} · ${f.lv.map(l => ({ lo: '하', mid: '중', hi: '상' }[l])).join('')}`, no = bkPapers().filter(p => p.title === base || p.title.startsWith(base + ' (')).length + 1;
+  const { data, error } = await S.sb.from('vocab_papers').insert({ title: no > 1 ? `${base} (${no}회)` : base, spec: { ...f, kind: 'bank' }, questions: qs }).select().single(); if (error) throw error;
+  VP.all.unshift(data); return data;
+}
 async function bkCreate(f) {
-  const book = bkBooks().find(b => b.id === f.book); if (!book) return toast('교재를 찾을 수 없어요');
   const win = window.open('', '_blank'); if (!win) return toast('팝업이 막혀 있어요. 브라우저 주소창 옆에서 팝업을 허용해 주세요.', 5000);
   try {
-    if (!Object.keys(T.keys).length) await loadKeys();
-    const used = new Map(); if (f.fresh) bkPapers().forEach(p => p.questions.forEach(q => used.set(q.id, (used.get(q.id) || 0) + 1)));
-    const qs = bkMake(book, f, used); if (!qs.length) { win.close(); return toast('고른 범위에 낼 수 있는 문제가 없어요'); }
-    const n = f.ls.length, base = `${book.id} · ${n < 3 ? f.ls.join(', ') : `${f.ls[0]} 외 ${n - 1}개`} · ${f.lv.map(l => ({ lo: '하', mid: '중', hi: '상' }[l])).join('')}`, no = bkPapers().filter(p => p.title === base || p.title.startsWith(base + ' (')).length + 1;
-    const { data, error } = await S.sb.from('vocab_papers').insert({ title: no > 1 ? `${base} (${no}회)` : base, spec: { ...f, kind: 'bank' }, questions: qs }).select().single(); if (error) throw error;
-    VP.all.unshift(data); bkPrint(data, '', win); const w = bkWant(f);
-    toast(qs.length < w.mc + w.sa + w.wr ? `고른 범위에서 겹치지 않게 뽑으니 ${qs.length}문제예요. 저장했어요` : `${qs.length}문제 시험지와 정답지를 저장했어요`, 4000);
+    const data = await bkSave(f); if (!data) return win.close();
+    bkPrint(data, '', win); const w = bkWant(f), n = data.questions.length;
+    toast(n < w.mc + w.sa + w.wr ? `고른 범위에서 겹치지 않게 뽑으니 ${n}문제예요. 저장했어요` : `${n}문제 시험지와 정답지를 저장했어요`, 4000);
   } catch (e) { win.close(); return toast('시험지를 만들지 못했어요. ' + errText(e), 5000); }
   if (T.tab === 'bank' && $('#bkgo')) bkDraw();
 }
 async function bkTab() {
   const tb = $('#tb'); tb.innerHTML = '<p class="muted">문제은행을 불러오는 중…</p>';
-  try { if (!VT.loaded) await loadVT(); if (!VP.all) await vpLoad(); const r = await S.sb.from('bank_runs').select('*').order('created_at', { ascending: false }).limit(300); BK.runs = r.error ? [] : r.data || []; }
+  try { if (!VT.loaded) await loadVT(); if (!VP.all) await vpLoad(); const r = await S.sb.from('bank_runs').select('*').order('created_at', { ascending: false }).limit(300); BK.runs = r.error ? [] : r.data || []; await bxLoad(); }
   catch (e) { tb.innerHTML = `<div class="card">문제은행을 불러오지 못했어요. ${esc(errText(e))}</div>`; return; }
   if (tb.isConnected && T.tab === 'bank') bkDraw();
 }
@@ -314,9 +319,10 @@ function bkDraw() {
     <label for="bkfm" style="margin-top:10px">시험 형식</label><select id="bkfm">${Object.entries(BK_FORMS).map(([k, v]) => `<option value="${k}" ${f.form === k ? 'selected' : ''}>${v.n}</option>`).join('')}</select>
     <div class="setgrid" style="margin-top:10px">${Object.entries(BK_KD).map(([k, n]) => `<div><label for="bkn_${k}">${n} 문제 수</label><input type="number" id="bkn_${k}" min="0" max="50" value="${want[k]}" ${exam ? 'disabled' : ''}><div class="tiny">${have[k] ? `고를 수 있는 문제 ${have[k]}개` : '이 범위에는 없어요'}</div></div>`).join('')}</div>
     <div style="margin-top:10px"><label class="pick"><input type="checkbox" id="bkfr" ${f.fresh ? 'checked' : ''}> 전에 안 낸 문제부터 뽑기</label></div>
-    <div class="row" style="margin-top:12px"><button class="btn" id="bkgo">시험지 만들고 인쇄</button></div></div>
+    <div class="row" style="margin-top:12px"><button class="btn" id="bkgo">시험지 만들고 인쇄</button>${BX.ok ? '<button class="btn" id="bkap">📱 앱으로 시험 내기</button>' : ''}</div></div>
+    ${bxList()}
     <h2 class="sect">저장된 시험지 ${P.length}개</h2>${shown.map(p => `<div class="card" style="padding:12px 16px"><div class="row between"><div><b>${esc(p.title)}</b><div class="tiny">${fmtDT(p.created_at)} · ${p.questions.length}문제 · ${bkCount(p.questions)}</div></div>
-      <div class="row"><button class="btn small" data-bq="${p.id}">문제지</button><button class="btn small" data-ba="${p.id}">정답지</button><button class="btn small ghost" data-br="${p.id}">같은 범위로 새로</button><button class="btn small ghost" data-bd="${p.id}" style="color:#dc2626">삭제</button></div></div></div>`).join('') || '<div class="card muted">아직 만든 시험지가 없어요.</div>'}${P.length > shown.length ? '<button class="btn ghost" id="bkmr">더 보기</button>' : ''}
+      <div class="row"><button class="btn small" data-bq="${p.id}">문제지</button><button class="btn small" data-ba="${p.id}">정답지</button>${BX.ok ? `<button class="btn small" data-bx="${p.id}">앱으로 내기</button>` : ''}<button class="btn small ghost" data-br="${p.id}">같은 범위로 새로</button><button class="btn small ghost" data-bd="${p.id}" style="color:#dc2626">삭제</button></div></div></div>`).join('') || '<div class="card muted">아직 만든 시험지가 없어요.</div>'}${P.length > shown.length ? '<button class="btn ghost" id="bkmr">더 보기</button>' : ''}
     <h2 class="sect">학생 복습 기록</h2><div class="card">${runs.length ? `<div class="tablewrap"><table><thead><tr><th>학생</th><th>단원</th><th>영역·난이도</th><th>점수</th><th>푼 때</th></tr></thead><tbody>${runs.slice(0, 40).map(r => `<tr><td>${esc(T.sById[r.student_id].name)}</td><td>${esc(nm(r.ref))}</td><td>${esc(r.area)} ${NS_LV[r.level] || ''}</td><td>${Math.round(r.ok / r.n * 100)}점 (${r.ok}/${r.n})</td><td>${fmtDT(r.created_at)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">아직 복습한 학생이 없어요. 학생은 온라인 학습을 마친 단원에서 풀 수 있어요.</p>'}</div>`;
   const on = id => [...tb.querySelectorAll(id + ' input:checked')].map(i => i.value);
   const keep = () => { if (!exam) for (const k in BK_KD) f.c[k] = Math.max(0, Math.min(50, Math.floor(+$('#bkn_' + k).value) || 0)); f.ls = on('#bkls'); if ($('#bkar')) f.ar = on('#bkar'); f.lv = on('#bklv'); f.form = $('#bkfm').value; f.fresh = $('#bkfr').checked; };
@@ -325,9 +331,12 @@ function bkDraw() {
   $('#bkls').onchange = $('#bkfm').onchange = $('#bklv').onchange = redo; if ($('#bkar')) $('#bkar').onchange = redo;
   $('#bkal').onclick = () => { const I = [...tb.querySelectorAll('#bkls input')], v = !I.every(i => i.checked); I.forEach(i => { i.checked = v; }); redo(); };
   const busy = async (b, spec) => { b.disabled = true; try { await bkCreate(spec); } finally { b.disabled = false; } };
-  $('#bkgo').onclick = e => { keep(); const w = bkWant(f); if (!f.ls.length || !f.lv.length || !(w.mc + w.sa + w.wr)) return toast(!f.ls.length ? '단원을 골라 주세요' : !f.lv.length ? '난이도를 골라 주세요' : '문제 수를 적어 주세요'); busy(e.target, JSON.parse(JSON.stringify(f))); };
+  const ready = () => { keep(); const w = bkWant(f); if (!f.ls.length || !f.lv.length || !(w.mc + w.sa + w.wr)) { toast(!f.ls.length ? '단원을 골라 주세요' : !f.lv.length ? '난이도를 골라 주세요' : '문제 수를 적어 주세요'); return null; } return JSON.parse(JSON.stringify(f)); };
+  $('#bkgo').onclick = e => { const x = ready(); if (x) busy(e.target, x); };
+  if ($('#bkap')) $('#bkap').onclick = () => { const x = ready(); if (x) bxGive(x); };
+  bxBind(tb);
   if ($('#bkmr')) $('#bkmr').onclick = () => { BK.more = true; bkDraw(); };
   const of = id => P.find(p => p.id === id), each = (k, fn) => tb.querySelectorAll(`[data-${k}]`).forEach(b => b.onclick = () => fn(of(b.getAttribute('data-' + k)), b));
-  each('bq', p => bkPrint(p, 'q')); each('ba', p => bkPrint(p, 'a')); each('br', (p, b) => busy(b, p.spec));
+  each('bq', p => bkPrint(p, 'q')); each('ba', p => bkPrint(p, 'a')); each('bx', p => bxGive(p)); each('br', (p, b) => busy(b, p.spec));
   each('bd', async p => { if (!confirm(`「${p.title}」 시험지와 정답지를 삭제할까요? 되돌릴 수 없어요.`)) return; const { error } = await S.sb.from('vocab_papers').delete().eq('id', p.id); if (error) return toast(errText(error), 4000); VP.all = VP.all.filter(x => x !== p); toast('삭제했어요'); bkDraw(); });
 }
