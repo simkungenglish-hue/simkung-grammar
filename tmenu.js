@@ -2,7 +2,7 @@
    이미 그려진 화면의 자리만 옮겨요. 배정·기록·학생 화면은 바꾸지 않아요. */
 'use strict';
 (function () {
-  const GROUPS = [['매일 보기', ['today', 'review']], ['학생', ['students', 'accounts']], ['수업 자료', ['bank', 'vocab', 'naesin', 'questions', 'videos']], ['설정', ['ai', 'settings']]];
+  const GROUPS = [['매일 보기', ['today', 'review', 'paper']], ['학생', ['students', 'accounts']], ['수업 자료', ['bank', 'vocab', 'naesin', 'questions', 'videos']], ['설정', ['ai', 'settings']]];
   const AREA = { gram: '문법', nae: '내신', voc: '어휘' };
   
   /* 두 관 교재가 있으면 학년의 관에 한 번만 넣어요 (학년 관 교재가 없으면 배정된 관) */
